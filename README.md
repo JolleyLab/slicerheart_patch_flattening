@@ -6,6 +6,8 @@ virtual surgical planning (DORV baffles, Mustard/Senning baffles, PAPVR baffles,
 
 <img width="789" height="732" alt="Screenshot 2026-10-30 at 7 29 29 PM" src="https://github.com/user-attachments/assets/1f077f12-2875-4f0d-8c6b-1ba0a5267b12" />
 
+https://github.com/user-attachments/assets/6743556b-2460-4e40-983a-345ef8f40174
+
 Three approaches live in one package:
 
 | folder | approach | status |

@@ -1,12 +1,20 @@
 """Synthetic baffle library: generators, shape validity, reproducibility, manifest I/O."""
-import numpy as np
 
-from slicerheart_patch_flattening.library import generators as G, build_library, write_library, load_library
-from slicerheart_patch_flattening.library.build import shape_summary
+import numpy as np
 from conftest import euler_characteristic
 
-FAMILIES = {"control_developable", "control_nondevelopable", "dorv_tunnel", "baffle_planner_tps",
-            "mustard_senning", "papvr"}
+from slicerheart_patch_flattening.library import build_library, load_library, write_library
+from slicerheart_patch_flattening.library import generators as G
+from slicerheart_patch_flattening.library.build import shape_summary
+
+FAMILIES = {
+    "control_developable",
+    "control_nondevelopable",
+    "dorv_tunnel",
+    "baffle_planner_tps",
+    "mustard_senning",
+    "papvr",
+}
 
 
 def test_library_size_and_families(library):
@@ -14,7 +22,7 @@ def test_library_size_and_families(library):
     names = [m.name for m in library]
     assert len(set(names)) == len(names)
     assert {m.meta["family"] for m in library} == FAMILIES
-    assert sum(m.meta["developable"] for m in library) >= 8        # controls plus one per clinical family
+    assert sum(m.meta["developable"] for m in library) >= 8  # controls plus one per clinical family
 
 
 def test_every_shape_is_a_valid_disk(library):
@@ -25,7 +33,7 @@ def test_every_shape_is_a_valid_disk(library):
         assert len(loop) == len(m.boundary_edges()) == len(np.unique(loop)), m.name
         assert m.check_orientation(), m.name
         assert (m.face_areas() > 1e-8).all(), m.name
-        assert abs(m.angle_defects().sum() - 2 * np.pi) < 1e-8, m.name   # Gauss-Bonnet, chi = 1
+        assert abs(m.angle_defects().sum() - 2 * np.pi) < 1e-8, m.name  # Gauss-Bonnet, chi = 1
 
 
 def test_sizes_are_pediatric(library):
@@ -68,8 +76,16 @@ def test_write_and_load_library(tmp_path, library):
     shapes = library[:3] + library[6:7]
     manifest = write_library(str(tmp_path), shapes)
     assert len(manifest) == 4
-    assert {"name", "family", "developable", "n_vertices", "area_mm2", "total_abs_gauss_curvature_deg",
-            "files", "params"} <= set(manifest[0])
+    assert {
+        "name",
+        "family",
+        "developable",
+        "n_vertices",
+        "area_mm2",
+        "total_abs_gauss_curvature_deg",
+        "files",
+        "params",
+    } <= set(manifest[0])
     loaded = load_library(str(tmp_path))
     assert [m.name for m in loaded] == [m.name for m in shapes]
     for a, b in zip(loaded, shapes):
@@ -100,7 +116,7 @@ def test_lift_cylinder_is_isometric():
     e = dom.edges()
     l2 = np.linalg.norm(dom.V[e[:, 0]] - dom.V[e[:, 1]], axis=1)
     l3 = np.linalg.norm(V3[e[:, 0]] - V3[e[:, 1]], axis=1)
-    assert np.abs(l3 / l2 - 1).max() < 0.005       # chords of arcs of < 1.5 mm on R = 7
+    assert np.abs(l3 / l2 - 1).max() < 0.005  # chords of arcs of < 1.5 mm on R = 7
 
 
 def test_lift_sphere_radius():

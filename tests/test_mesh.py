@@ -1,9 +1,10 @@
 """TriMesh: topology, discrete curvature, I/O, geodesics."""
+
 import numpy as np
 import pytest
+from conftest import euler_characteristic
 
 from slicerheart_patch_flattening.mesh import TriMesh
-from conftest import euler_characteristic
 
 
 def test_is_a_disk(analytic_shape):
@@ -15,7 +16,7 @@ def test_is_a_disk(analytic_shape):
     assert m.check_orientation()
     assert (m.face_areas() > 1e-6).all()
     assert m.is_boundary_vertex().sum() == len(loop)
-    assert m.remove_unreferenced().n_vertices == m.n_vertices   # no stray vertices
+    assert m.remove_unreferenced().n_vertices == m.n_vertices  # no stray vertices
 
 
 def test_boundary_loop_is_closed_edge_path(sphere_cap):
@@ -55,17 +56,18 @@ def test_developable_shapes_are_flat(half_cylinder, cone):
 
 
 def test_areas_and_lengths(planar_disk):
-    assert abs(planar_disk.area() - np.pi * 100) / (np.pi * 100) < 0.01       # inscribed polygon
+    assert abs(planar_disk.area() - np.pi * 100) / (np.pi * 100) < 0.01  # inscribed polygon
     assert abs(planar_disk.face_areas().sum() - planar_disk.area()) < 1e-9
     assert abs(planar_disk.perimeter() - 2 * np.pi * 10) / (2 * np.pi * 10) < 0.01
     e = planar_disk.edges()
     assert len(e) == (3 * planar_disk.n_faces + len(planar_disk.boundary_edges())) // 2
     assert np.array_equal(e, np.sort(e, axis=1)) and len(np.unique(e, axis=0)) == len(e)
-    el = planar_disk.edge_lengths()                                   # per face, the edge opposite each corner
+    el = planar_disk.edge_lengths()  # per face, the edge opposite each corner
     assert el.shape == (planar_disk.n_faces, 3)
     F, V = planar_disk.F, planar_disk.V
-    assert np.allclose(el[:, 0], np.linalg.norm(V[F[:, 1]] - V[F[:, 2]], axis=1)) or \
-        np.allclose(el[:, 0], np.linalg.norm(V[F[:, 0]] - V[F[:, 1]], axis=1))
+    assert np.allclose(el[:, 0], np.linalg.norm(V[F[:, 1]] - V[F[:, 2]], axis=1)) or np.allclose(
+        el[:, 0], np.linalg.norm(V[F[:, 0]] - V[F[:, 1]], axis=1)
+    )
     assert np.allclose(planar_disk.face_angles().sum(axis=1), np.pi)
     assert np.allclose(planar_disk.face_normals(), [0, 0, 1]) or np.allclose(planar_disk.face_normals(), [0, 0, -1])
 
@@ -79,13 +81,16 @@ def test_vtk_roundtrip(sphere_cap):
 
 def test_from_vtk_triangulates_quads():
     import vtk
+
     pts = vtk.vtkPoints()
     for p in [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (2, 0, 0), (2, 1, 0)]:
         pts.InsertNextPoint(p)
     quads = vtk.vtkCellArray()
     for q in [(0, 1, 2, 3), (1, 4, 5, 2)]:
         quads.InsertNextCell(4, q)
-    pd = vtk.vtkPolyData(); pd.SetPoints(pts); pd.SetPolys(quads)
+    pd = vtk.vtkPolyData()
+    pd.SetPoints(pts)
+    pd.SetPolys(quads)
     m = TriMesh.from_vtk(pd)
     assert m.n_faces == 4 and m.n_vertices == 6 and abs(m.area() - 2.0) < 1e-12
 
@@ -134,7 +139,7 @@ def test_geodesic_distance_sphere(sphere_cap):
     """On the sphere of radius R the geodesic between two vertices is the great-circle arc R * angle."""
     pytest.importorskip("pygeodesic")
     R = 10.0
-    c = np.array([0.0, 0.0, R])                   # lift_sphere puts the centre at (0, 0, R)
+    c = np.array([0.0, 0.0, R])  # lift_sphere puts the centre at (0, 0, R)
     loop = sphere_cap.boundary_loop()
     i, j = int(loop[0]), int(loop[len(loop) // 2])
     a, b = (sphere_cap.V[i] - c) / R, (sphere_cap.V[j] - c) / R
@@ -145,4 +150,4 @@ def test_geodesic_distance_sphere(sphere_cap):
     edges = {tuple(sorted(e)) for e in sphere_cap.edges()}
     assert all(tuple(sorted((a, b))) in edges for a, b in zip(path[:-1], path[1:]))
     length = np.linalg.norm(np.diff(sphere_cap.V[path], axis=0), axis=1).sum()
-    assert abs(length - sphere_cap.geodesic_distance(i, j, exact=False)) < 1e-5   # VTK single precision
+    assert abs(length - sphere_cap.geodesic_distance(i, j, exact=False)) < 1e-5  # VTK single precision

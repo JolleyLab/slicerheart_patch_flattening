@@ -18,12 +18,13 @@ papvr                     ovoid half-tunnel directing anomalous pulmonary veins 
 Each generator returns a TriMesh with meta describing family, parameters and a
 ``developable`` flag.
 """
+
 from __future__ import annotations
 
 import numpy as np
 import vtk
+from shapely.geometry import Point, Polygon
 from vtk.util import numpy_support as vnp
-from shapely.geometry import Polygon, Point
 
 from ..mesh import TriMesh
 
@@ -48,8 +49,7 @@ def _delaunay_2d(points2d: np.ndarray) -> np.ndarray:
     return conn.reshape(-1, 3).astype(np.int64)
 
 
-def triangulate_polygon(boundary: np.ndarray, h: float, jitter: float = 0.15,
-                        seed: int = 0) -> TriMesh:
+def triangulate_polygon(boundary: np.ndarray, h: float, jitter: float = 0.15, seed: int = 0) -> TriMesh:
     """Uniform triangulation of the region bounded by a closed 2D polyline.
 
     boundary : (k, 2) closed polyline (last point != first point)
@@ -112,8 +112,7 @@ def disk_mesh(radius: float, h: float, seed: int = 0) -> TriMesh:
 # --------------------------------------------------------------------------
 # 2D outline families (template-space outlines before lifting to 3D)
 # --------------------------------------------------------------------------
-def superellipse(a: float, b: float, n: float = 2.5, k: int = 128,
-                 harmonics: np.ndarray | None = None) -> np.ndarray:
+def superellipse(a: float, b: float, n: float = 2.5, k: int = 128, harmonics: np.ndarray | None = None) -> np.ndarray:
     """Rounded-rectangle / ellipse outline with optional radial harmonic perturbation."""
     t = np.linspace(0, 2 * np.pi, k, endpoint=False)
     ct, st = np.cos(t), np.sin(t)
@@ -126,18 +125,24 @@ def superellipse(a: float, b: float, n: float = 2.5, k: int = 128,
     return np.c_[x * r, y * r]
 
 
-def trouser_outline(length: float, top_width: float, leg_width: float, leg_length: float,
-                    crotch_round: float = 4.0, k: int = 160) -> np.ndarray:
+def trouser_outline(
+    length: float, top_width: float, leg_width: float, leg_length: float, crotch_round: float = 4.0, k: int = 160
+) -> np.ndarray:
     """Mustard-style 'trouser' baffle outline, long axis along y."""
     from shapely.geometry import box
     from shapely.ops import unary_union
+
     body = box(-top_width / 2, leg_length, top_width / 2, length)
     gap = top_width - 2 * leg_width
     legL = box(-top_width / 2, 0, -top_width / 2 + leg_width, leg_length + 1)
     legR = box(top_width / 2 - leg_width, 0, top_width / 2, leg_length + 1)
     shape = unary_union([body, legL, legR])
     # round everything (buffer out then in)
-    shape = shape.buffer(crotch_round, join_style=1).buffer(-2 * crotch_round, join_style=1).buffer(crotch_round, join_style=1)
+    shape = (
+        shape.buffer(crotch_round, join_style=1)
+        .buffer(-2 * crotch_round, join_style=1)
+        .buffer(crotch_round, join_style=1)
+    )
     ring = np.asarray(shape.exterior.coords)[:-1]
     ring = ring - ring.mean(axis=0)
     return ring
@@ -182,8 +187,9 @@ def lift_ellipsoid(P, a, b, c):
 # --------------------------------------------------------------------------
 # Tunnel / trough sweep (DORV intracardiac baffle, PAPVR half-tunnel)
 # --------------------------------------------------------------------------
-def _frames_along_arc(s: np.ndarray, length: float, bend_radius: float, bend_axis_tilt: float = 0.0,
-                      out_of_plane: float = 0.0):
+def _frames_along_arc(
+    s: np.ndarray, length: float, bend_radius: float, bend_axis_tilt: float = 0.0, out_of_plane: float = 0.0
+):
     """Centerline C(s) that bends in a plane (radius bend_radius) with an optional
     out-of-plane sinusoidal component; returns C, T, N, B (rotation-minimising frame)."""
     if np.isinf(bend_radius):
@@ -220,8 +226,7 @@ def _frames_along_arc(s: np.ndarray, length: float, bend_radius: float, bend_axi
     return C, T, N, B
 
 
-def lift_tunnel(P, length, r0, r1, bend_radius, twist_deg=0.0, out_of_plane=0.0,
-                bend_axis_tilt=0.0, theta0_deg=0.0):
+def lift_tunnel(P, length, r0, r1, bend_radius, twist_deg=0.0, out_of_plane=0.0, bend_axis_tilt=0.0, theta0_deg=0.0):
     """Map (s, w) with s in [0,length], w = arc position around the tube (mm, 0 = trough
     bottom) onto a tube of radius r(s) (linear taper r0->r1) around a curved centerline."""
     s = np.clip(P[:, 0], 0, length)
@@ -246,8 +251,10 @@ def lift_tunnel(P, length, r0, r1, bend_radius, twist_deg=0.0, out_of_plane=0.0,
 # --------------------------------------------------------------------------
 def tps_warp_points(src: np.ndarray, dst: np.ndarray, P: np.ndarray) -> np.ndarray:
     """Warp 3D points P with the VTK thin-plate spline (R basis) defined by landmark pairs."""
-    sp = vtk.vtkPoints(); sp.SetData(vnp.numpy_to_vtk(np.ascontiguousarray(src, dtype=np.float64), deep=True))
-    tp = vtk.vtkPoints(); tp.SetData(vnp.numpy_to_vtk(np.ascontiguousarray(dst, dtype=np.float64), deep=True))
+    sp = vtk.vtkPoints()
+    sp.SetData(vnp.numpy_to_vtk(np.ascontiguousarray(src, dtype=np.float64), deep=True))
+    tp = vtk.vtkPoints()
+    tp.SetData(vnp.numpy_to_vtk(np.ascontiguousarray(dst, dtype=np.float64), deep=True))
     tps = vtk.vtkThinPlateSplineTransform()
     tps.SetSourceLandmarks(sp)
     tps.SetTargetLandmarks(tp)
@@ -259,8 +266,13 @@ def tps_warp_points(src: np.ndarray, dst: np.ndarray, P: np.ndarray) -> np.ndarr
     return out
 
 
-def baffle_planner_patch(boundary3d: np.ndarray, h: float, surface_points: np.ndarray | None = None,
-                         disk_radius: float | None = None, seed: int = 0) -> TriMesh:
+def baffle_planner_patch(
+    boundary3d: np.ndarray,
+    h: float,
+    surface_points: np.ndarray | None = None,
+    disk_radius: float | None = None,
+    seed: int = 0,
+) -> TriMesh:
     """Build a patch exactly like SlicerHeart's Baffle Planner:
     a flat disk is warped by a thin-plate spline so that equally spaced points on its rim
     land on the 3D boundary curve; optional interior landmarks (surface points) pull the

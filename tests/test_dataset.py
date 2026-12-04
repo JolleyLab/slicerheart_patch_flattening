@@ -2,6 +2,7 @@
 
 The neural surrogate itself (neural/model.py, neural/train.py) is work in progress and has no
 tests yet; only the data pipeline it will consume is tested here."""
+
 import json
 import os
 import subprocess
@@ -21,6 +22,7 @@ GENERATE_SCRIPT = os.path.join(HERE, "..", "scripts", "generate_dataset.py")
 
 def test_make_dataset(tmp_path):
     from slicerheart_patch_flattening.physics_ml.synthetic_dataset import make_dataset
+
     idx = make_dataset(3, str(tmp_path / "ds"), seed=1, h=1.3)
     assert len(idx) == 3 and os.path.exists(tmp_path / "ds" / "sample_000002.npz")
     d = np.load(tmp_path / "ds" / "sample_000000.npz")
@@ -34,8 +36,11 @@ def test_make_dataset(tmp_path):
 
 def test_generate_dataset_script(tmp_path):
     """The sharded generator used by the generate-dataset workflow: shard 1 of 4 samples holds ids 4..7."""
-    subprocess.run([sys.executable, GENERATE_SCRIPT, "--out", str(tmp_path), "--shard", "1", "--n", "4",
-                    "--workers", "2"], check=True, timeout=600)
+    subprocess.run(
+        [sys.executable, GENERATE_SCRIPT, "--out", str(tmp_path), "--shard", "1", "--n", "4", "--workers", "2"],
+        check=True,
+        timeout=600,
+    )
     man = json.load(open(tmp_path / "shard_01" / "manifest.json"))
     assert man["n"] == 4 and sorted(r["id"] for r in man["index"]) == [4, 5, 6, 7]
     files = sorted(p for p in os.listdir(tmp_path / "shard_01") if p.endswith(".npz"))
@@ -56,6 +61,7 @@ def test_sample_shard_and_splits():
 def test_torch_dataset():
     pytest.importorskip("torch")
     from slicerheart_patch_flattening.neural.dataset_io import BaffleDataset
+
     ds = BaffleDataset(load_shards([SAMPLE_100], limit=5))
     assert len(ds) == 5
     b, s, r, sc = ds[0]

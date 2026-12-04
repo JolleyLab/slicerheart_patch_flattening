@@ -13,7 +13,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from slicerheart_patch_flattening.library import generators as G, build_library
+from slicerheart_patch_flattening.library import build_library
+from slicerheart_patch_flattening.library import generators as G
 from slicerheart_patch_flattening.mesh import TriMesh
 
 # target edge length (mm) of the analytic test shapes: coarse enough for a fast run,
@@ -30,7 +31,7 @@ H = 1.2
 # length axis) is unique: on a symmetric outline several pairs tie and the pick could
 # change with rounding, the vertex order or a rotation.
 
-ASYMMETRIC = [(0.04, 0.3), (0.03, 1.1), (0.02, 2.0)]        # (amplitude, phase) of harmonics 2, 3, 4
+ASYMMETRIC = [(0.04, 0.3), (0.03, 1.1), (0.02, 2.0)]  # (amplitude, phase) of harmonics 2, 3, 4
 
 
 def outline(a, b, n=2.0, k=64):
@@ -124,6 +125,7 @@ def library():
 # Geometry helpers
 # ---------------------------------------------------------------------------
 
+
 def rotation_matrix(axis, angle_deg):
     axis = np.asarray(axis, float)
     axis = axis / np.linalg.norm(axis)
@@ -163,6 +165,7 @@ def transformed(mesh, matrix):
 def rigid_distance(uv, ref, allow_reflection=True):
     """Max vertex distance between two templates after the best rigid alignment of uv onto ref."""
     from slicerheart_patch_flattening.uncertainty import rigid_align
+
     d = np.abs(rigid_align(uv, ref) - ref).max()
     if allow_reflection:
         d = min(d, np.abs(rigid_align(uv * np.array([1.0, -1.0]), ref) - ref).max())
@@ -193,16 +196,25 @@ def euler_characteristic(mesh):
 
 METRICS_DIR = Path(__file__).parent / "metrics"
 BASELINE_PATH = METRICS_DIR / "baseline.json"
-REPORT_DIR = Path(os.environ.get("SLICERHEART_PATCH_FLATTENING_TEST_REPORT_DIR",
-                                 Path(__file__).parent.parent / ".test-reports"))
+REPORT_DIR = Path(
+    os.environ.get("SLICERHEART_PATCH_FLATTENING_TEST_REPORT_DIR", Path(__file__).parent.parent / ".test-reports")
+)
 LATEST_PATH = REPORT_DIR / "latest.json"
 
 
 def pytest_addoption(parser):
-    parser.addoption("--update-baseline", action="store_true", default=False,
-                     help="write the metrics recorded in this run into tests/metrics/baseline.json")
-    parser.addoption("--metrics-tolerance", type=float, default=0.05,
-                     help="relative tolerance for regression of recorded metrics (default 0.05)")
+    parser.addoption(
+        "--update-baseline",
+        action="store_true",
+        default=False,
+        help="write the metrics recorded in this run into tests/metrics/baseline.json",
+    )
+    parser.addoption(
+        "--metrics-tolerance",
+        type=float,
+        default=0.05,
+        help="relative tolerance for regression of recorded metrics (default 0.05)",
+    )
 
 
 class MetricRecorder:
@@ -235,16 +247,19 @@ class MetricRecorder:
             ok = abs(value - ref) <= margin
         else:
             raise ValueError(direction)
-        assert ok, (f"metric {name!r} regressed: {value:.6g} vs baseline {ref:.6g} "
-                    f"(direction {direction}, tolerance {tol:g} + {atol:g})")
+        assert ok, (
+            f"metric {name!r} regressed: {value:.6g} vs baseline {ref:.6g} "
+            f"(direction {direction}, tolerance {tol:g} + {atol:g})"
+        )
         return value
 
 
 @pytest.fixture(scope="session")
 def metrics(request):
     baseline = json.loads(BASELINE_PATH.read_text()) if BASELINE_PATH.exists() else {}
-    rec = MetricRecorder(baseline, request.config.getoption("--metrics-tolerance"),
-                         request.config.getoption("--update-baseline"))
+    rec = MetricRecorder(
+        baseline, request.config.getoption("--metrics-tolerance"), request.config.getoption("--update-baseline")
+    )
     yield rec
     LATEST_PATH.parent.mkdir(parents=True, exist_ok=True)
     LATEST_PATH.write_text(json.dumps(dict(sorted(rec.values.items())), indent=2) + "\n")

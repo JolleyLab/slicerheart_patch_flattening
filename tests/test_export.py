@@ -1,4 +1,5 @@
 """Template export (SVG, DXF, PDF) and the recommended-template pipeline."""
+
 import os
 import re
 
@@ -6,7 +7,7 @@ import numpy as np
 
 from slicerheart_patch_flattening import export, flatten_recommended
 from slicerheart_patch_flattening.geometric import flatten
-from slicerheart_patch_flattening.geometric.darts import recommend_darts, flatten_with_darts
+from slicerheart_patch_flattening.geometric.darts import flatten_with_darts, recommend_darts
 from slicerheart_patch_flattening.mesh import TriMesh
 
 
@@ -57,9 +58,9 @@ def test_write_formats(tmp_path, sphere_cap):
     assert "dart" in svg and "A</text>" in svg
 
     dxf = open(tmp_path / "t.dxf").read().split("\n")
-    assert dxf.count("LWPOLYLINE") == 4                          # cut, offset, two dart sides
+    assert dxf.count("LWPOLYLINE") == 4  # cut, offset, two dart sides
     assert "CUT" in dxf and "SUTURE_OFFSET" in dxf and "DART" in dxf
-    assert dxf[dxf.index("$INSUNITS") + 2] == "4"                # units: millimetres
+    assert dxf[dxf.index("$INSUNITS") + 2] == "4"  # units: millimetres
     n_vertices = int(dxf[dxf.index("LWPOLYLINE") + 4])
     assert n_vertices == len(outline)
 

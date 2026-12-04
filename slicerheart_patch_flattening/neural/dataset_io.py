@@ -10,6 +10,7 @@ every machine and every shard subset. Records come straight from the npz files; 
 (canonical frame, residual target) is applied lazily by `BaffleDataset`, so changing the
 featurisation never requires regenerating the data.
 """
+
 from __future__ import annotations
 
 import glob
@@ -21,14 +22,14 @@ import zipfile
 
 import numpy as np
 
-from .data import featurize, M_SURFACE
+from .data import M_SURFACE, featurize
 
 
 def _read_npz(data: bytes | str, name: str = "") -> dict:
     z = np.load(io.BytesIO(data) if isinstance(data, bytes) else data, allow_pickle=False)
     rec = {k: z[k] for k in z.files if k != "meta"}
     rec.update(json.loads(str(z["meta"])))
-    if "id" not in rec:                      # older files: id from the file name
+    if "id" not in rec:  # older files: id from the file name
         stem = os.path.splitext(os.path.basename(name or str(data)))[0]
         rec["id"] = int(stem.split("_")[-1])
     return rec
@@ -62,9 +63,11 @@ def split_of(sample_id: int, seed_tag: str = "dataset-v1") -> str:
 class BaffleDataset:
     """Featurised samples as torch tensors (boundary (K,3), surface (M,6), residual (K,2), scalars (3))."""
 
-    def __init__(self, recs: list[dict], split: str | None = None, M: int = M_SURFACE, seed: int = 0,
-                 sample_id_key: str = "id"):
+    def __init__(
+        self, recs: list[dict], split: str | None = None, M: int = M_SURFACE, seed: int = 0, sample_id_key: str = "id"
+    ):
         import torch
+
         rng = np.random.default_rng(seed)
         self.items = []
         for i, r in enumerate(recs):
@@ -72,9 +75,17 @@ class BaffleDataset:
             if split is not None and split_of(sid) != split:
                 continue
             f = featurize(r, rng, M)
-            self.items.append(dict(boundary=torch.tensor(f["boundary"]), surface=torch.tensor(f["surface"]),
-                                   residual=torch.tensor(f["residual"]), proj=torch.tensor(f["proj"]),
-                                   scalars=torch.tensor(f["scalars"]), family=f["family"], id=sid))
+            self.items.append(
+                dict(
+                    boundary=torch.tensor(f["boundary"]),
+                    surface=torch.tensor(f["surface"]),
+                    residual=torch.tensor(f["residual"]),
+                    proj=torch.tensor(f["proj"]),
+                    scalars=torch.tensor(f["scalars"]),
+                    family=f["family"],
+                    id=sid,
+                )
+            )
 
     def __len__(self):
         return len(self.items)

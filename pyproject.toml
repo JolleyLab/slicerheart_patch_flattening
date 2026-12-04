@@ -15,8 +15,10 @@ ref = ["libigl; python_version < '3.13'"]   # reference implementations used onl
 physics = ["warp-lang"]                     # physics_ml: Warp membrane, forward inflation, adjoint inverse
 ml = ["torch"]                              # geometric/developabilize, neural surrogate
 itk = ["itk"]                               # optional ITK mesh I/O helpers
+# What the tests need. Ruff is not listed: it runs through pre-commit.
+dev = ["pytest>=7", "warp-lang", "libigl; python_version < '3.13'"]
+# The earlier name of the dev extra, kept so that existing "pip install .[test]" commands work.
 test = ["pytest>=7", "warp-lang", "libigl; python_version < '3.13'"]
-dev = ["pytest"]
 
 [project.urls]
 Homepage = "https://github.com/JolleyLab/slicerheart_patch_flattening"
@@ -33,3 +35,72 @@ markers = [
     "dataset: test generates or loads the synthetic surrogate dataset",
     "benchmark: test runs the benchmark harness and report on a few shapes",
 ]
+
+[tool.ruff]
+# Settings follow FEBio-Warp, which follows Warp and Newton, so that code moves
+# between the projects without reformatting.
+line-length = 120
+indent-width = 4
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "I",   # isort
+    "F",   # pyflakes
+    "W",   # pycodestyle warnings
+    "B",   # flake8-bugbear
+    "C4",  # flake8-comprehensions
+    "NPY", # NumPy-specific rules
+    "PLC", # pylint convention
+    "PLE", # pylint error
+    "PLW", # pylint warning
+    "UP",  # pyupgrade
+    "RUF", # Ruff-specific rules
+]
+ignore = [
+    "E501",   # line length is handled by the formatter
+    "E741",   # l is a common variable name in kernels
+    "F811",   # allow Warp kernel and function overloads
+    "UP018",  # Warp kernels use float(val) and int(val)
+    "RUF046", # Warp kernels use int(val)
+    # Optional dependencies (Warp, PyTorch, libigl, ITK) are imported where they
+    # are used, so the flattening algorithms work without them.
+    "PLC0415",
+    # Findings present in the code when Ruff was adopted. They need a decision
+    # per case, not an automatic rewrite. Review each rule and remove it from
+    # this list.
+    "B007",    # loop variable not used in the loop body
+    "B023",    # function definition uses a loop variable
+    "B905",    # zip() without strict=
+    "C408",    # dict() or tuple() call instead of a literal
+    "E731",    # lambda assigned to a name
+    "F841",    # local variable assigned and never used
+    "NPY002",  # legacy np.random call
+    "PLW0108", # lambda that only forwards its arguments
+    "PLW1510", # subprocess.run without check=
+    "RUF001",  # ambiguous Unicode character in a string
+    "RUF007",  # zip() of a sequence with itself instead of pairwise()
+    "RUF015",  # list(...)[0] instead of next(iter(...))
+    "RUF059",  # unpacked variable never used
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["slicerheart_patch_flattening"]
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401"]
+# Test modules import the package after pytest.importorskip() of an optional dependency.
+"tests/*.py" = ["E402"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+docstring-code-format = true
+
+[tool.typos]
+# REFERENCES.md is a list of citations: surnames and journal abbreviations.
+files.extend-exclude = ["REFERENCES.md", "*.json", "*.csv"]
+
+[tool.typos.default.extend-words]
+# Variable names, not misspellings.
+nd = "nd"

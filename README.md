@@ -13,7 +13,7 @@ Three approaches live in one package:
 | folder | approach | status |
 |---|---|---|
 | `geometric/` | mesh parameterisation (ARAP, LSCM, conformal, membrane, ...), darting, developabilization | benchmarked, ARAP is the default |
-| `physics_ml/` | NVIDIA Warp membrane/shell with pressure and material models; forward inflation and adjoint inverse (template from a loaded target) | validated prototype, CPU/GPU |
+| `physics_ml/` | Warp membrane/shell with pressure and material models; forward inflation and adjoint inverse (template from a loaded target) | validated prototype, CPU/GPU |
 | `neural/` | learned surrogate (PyTorch) from a synthetic library: boundary curve + surface samples to template outline | feasibility study (Report 4): not recommended for unloaded flattening; candidate for amortising the physics inverse |
 
 Study results are in [`reports/`](reports/); the summary comparing the three is
@@ -39,6 +39,12 @@ pip install git+https://github.com/JolleyLab/slicerheart_patch_flattening
 pip install -e ".[ref,dev,physics,ml]"
 ```
 
+For development, [uv](https://docs.astral.sh/uv/) installs from the committed `uv.lock`:
+
+```bash
+uv sync --extra dev --extra ref --extra physics --extra ml
+```
+
 Dependencies: numpy, scipy, vtk, matplotlib, pandas, shapely, pygeodesic, tabulate. Optional:
 `libigl` (cross-checks), `warp-lang` (physics_ml), `torch` (neural, developabilize).
 
@@ -50,19 +56,20 @@ In 3D Slicer: `slicer.util.pip_install("git+https://github.com/JolleyLab/slicerh
 from slicerheart_patch_flattening import TriMesh, flatten, flatten_recommended
 from slicerheart_patch_flattening import export
 
-mesh = TriMesh.load("baffle.vtp")                 # open, single-boundary triangle surface, mm
-r = flatten_recommended(mesh)                      # ARAP template + metrics (+ darts if needed)
+mesh = TriMesh.load("baffle.vtp")  # open, single-boundary triangle surface, mm
+r = flatten_recommended(mesh)  # ARAP template + metrics (+ darts if needed)
 print(r.summary())
 outline = export.template_outline(mesh, r.result.uv)
-export.write_svg("template.svg", outline, "baffle", suture_offset_mm=1.0)   # also write_dxf, write_pdf
+export.write_svg("template.svg", outline, "baffle", suture_offset_mm=1.0)  # also write_dxf, write_pdf
 
-uv = flatten(mesh, "cetm").uv                      # any other method: lscm, membrane_stvk, cetm, ...
+uv = flatten(mesh, "cetm").uv  # any other method: lscm, membrane_stvk, cetm, ...
 ```
 
 From the Baffle Planner (or any VTK pipeline):
 
 ```python
 from slicerheart_patch_flattening.slicer_api import flatten_polydata
+
 flat_polydata, result, metrics = flatten_polydata(baffle_polydata, "arap", fixed_points_world=pts)
 ```
 
@@ -106,9 +113,12 @@ python scripts/generate_dataset.py --out output/dataset --shard 0 --n 10000 --wo
 ## Testing
 
 ```bash
-pip install -e ".[test]"
-python -m pytest
+uv sync --extra dev
+uv run -m pytest
+uvx pre-commit run --all-files     # Ruff lint and format, typos
 ```
+
+`pip install -e ".[test]"` and `python -m pytest` work as well.
 
 About 200 tests run in half a minute on synthetic shapes (analytic surfaces of known curvature
 and the synthetic library): isometry on developable surfaces, invariance to the world coordinate
@@ -119,8 +129,9 @@ so a method cannot silently get worse; see [tests/README.md](tests/README.md).
 
 GitHub Actions runs the tests on every pull request and push to `main` (Python 3.10, 3.12 and
 3.13 on Ubuntu, 3.12 on Windows and macOS, and the VTK version of the current 3D Slicer release)
-and attaches a quick benchmark report as an artifact; the `benchmark` workflow runs the full
-benchmark on demand and on every release and attaches `benchmark_report_<tag>.pdf` to the release.
+and attaches a quick benchmark report as an artifact; a `lint` job runs pre-commit. The `benchmark`
+workflow runs the full benchmark on demand and on every release and attaches
+`benchmark_report_<tag>.pdf` to the release.
 
 ## Clinical cases
 

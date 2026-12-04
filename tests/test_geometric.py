@@ -3,13 +3,13 @@ shapes, cross-check against libigl, whole-library sanity, regression metrics."""
 
 import numpy as np
 import pytest
+from conftest import ANALYTIC_SHAPES, DEVELOPABLE_SHAPES, rigid_distance
 
-from slicerheart_patch_flattening.geometric import flatten, METHODS
+from slicerheart_patch_flattening.geometric import METHODS, flatten
+from slicerheart_patch_flattening.geometric.common import FlatResult, default_pins, pin_coordinates, rescale
 from slicerheart_patch_flattening.geometric.methods_extra import EXTRA_METHODS
-from slicerheart_patch_flattening.geometric.common import default_pins, pin_coordinates, rescale, FlatResult
-from slicerheart_patch_flattening.metrics import distortion_metrics
 from slicerheart_patch_flattening.mesh import TriMesh
-from conftest import rigid_distance, DEVELOPABLE_SHAPES, ANALYTIC_SHAPES
+from slicerheart_patch_flattening.metrics import distortion_metrics
 
 # free-boundary methods (expected to be isometric on a developable surface)
 FREE_BOUNDARY = [

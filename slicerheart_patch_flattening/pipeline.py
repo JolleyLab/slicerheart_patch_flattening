@@ -23,13 +23,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-import numpy as np
-
-from .mesh import TriMesh
-from .geometric.methods import flatten
 from .geometric.common import FlatResult
+from .geometric.darts import flatten_with_darts, recommend_darts
+from .geometric.methods import flatten
+from .mesh import TriMesh
 from .metrics import distortion_metrics
-from .geometric.darts import recommend_darts, flatten_with_darts
 
 DEFAULT_METHOD = "arap"
 DART_THRESHOLD_MM = 1.0

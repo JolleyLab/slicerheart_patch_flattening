@@ -7,7 +7,7 @@ import numpy as np
 
 from slicerheart_patch_flattening import export, flatten_recommended
 from slicerheart_patch_flattening.geometric import flatten
-from slicerheart_patch_flattening.geometric.darts import recommend_darts, flatten_with_darts
+from slicerheart_patch_flattening.geometric.darts import flatten_with_darts, recommend_darts
 from slicerheart_patch_flattening.mesh import TriMesh
 
 

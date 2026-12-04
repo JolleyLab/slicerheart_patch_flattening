@@ -3,7 +3,7 @@
 import numpy as np
 
 from slicerheart_patch_flattening.geometric import flatten
-from slicerheart_patch_flattening.uncertainty import rigid_align, method_spread, subdivide, refinement_sensitivity
+from slicerheart_patch_flattening.uncertainty import method_spread, refinement_sensitivity, rigid_align, subdivide
 
 
 def test_rigid_align():

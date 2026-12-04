@@ -18,7 +18,7 @@ import time
 import numpy as np
 import torch
 
-from .data import load_raw, build_arrays
+from .data import build_arrays, load_raw
 from .model import OutlineSurrogate
 
 
@@ -159,8 +159,8 @@ def main():
     # LSCM baseline (what the Baffle Planner does today) vs ARAP labels, on a subset for time
     from ..geometric.methods import flatten
     from ..mesh import TriMesh
-    from .data import rigid_align_2d
     from ..physics_ml.synthetic_dataset import resample_loop
+    from .data import rigid_align_2d
 
     lscm_d = []
     for i in te[:60]:

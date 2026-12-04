@@ -14,10 +14,10 @@ import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from slicerheart_patch_flattening.library import build_library, write_library
-from slicerheart_patch_flattening.evaluate import run_benchmark, DEFAULT_METHODS
-from slicerheart_patch_flattening.report import write_report
 from slicerheart_patch_flattening import viz
+from slicerheart_patch_flattening.evaluate import DEFAULT_METHODS, run_benchmark
+from slicerheart_patch_flattening.library import build_library, write_library
+from slicerheart_patch_flattening.report import write_report
 
 
 def main():

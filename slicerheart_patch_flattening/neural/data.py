@@ -17,10 +17,6 @@ All units mm. The canonical frame is removed again by `uncanonicalize` when draw
 
 from __future__ import annotations
 
-import glob
-import json
-import os
-
 import numpy as np
 
 K_BOUNDARY = 128

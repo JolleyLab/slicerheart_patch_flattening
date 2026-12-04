@@ -23,8 +23,8 @@ from __future__ import annotations
 
 import numpy as np
 import vtk
+from shapely.geometry import Point, Polygon
 from vtk.util import numpy_support as vnp
-from shapely.geometry import Polygon, Point
 
 from ..mesh import TriMesh
 

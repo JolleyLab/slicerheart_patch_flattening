@@ -3,11 +3,11 @@ translation, reflection) nor on the order of the faces; scaling the input scales
 
 import numpy as np
 import pytest
+from conftest import WORLD_TRANSFORMS, rigid_distance, transformed
 
 from slicerheart_patch_flattening.geometric import flatten
-from slicerheart_patch_flattening.metrics import distortion_metrics
 from slicerheart_patch_flattening.mesh import TriMesh
-from conftest import WORLD_TRANSFORMS, transformed, rigid_distance
+from slicerheart_patch_flattening.metrics import distortion_metrics
 
 METHODS = [
     "lscm",

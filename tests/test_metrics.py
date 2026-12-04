@@ -3,17 +3,17 @@
 import numpy as np
 import pytest
 
+from slicerheart_patch_flattening.geometric.common import count_flips
+from slicerheart_patch_flattening.mesh import TriMesh
 from slicerheart_patch_flattening.metrics import (
-    distortion_metrics,
-    per_face_stretch,
-    per_vertex_stretch,
-    feret_pairs,
     KEY_METRICS,
     TOL_ABS_MM,
     TOL_REL,
+    distortion_metrics,
+    feret_pairs,
+    per_face_stretch,
+    per_vertex_stretch,
 )
-from slicerheart_patch_flattening.geometric.common import count_flips
-from slicerheart_patch_flattening.mesh import TriMesh
 
 
 def test_identity_is_perfect(planar_disk):

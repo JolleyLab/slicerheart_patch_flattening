@@ -14,7 +14,6 @@ import platform
 import subprocess
 import textwrap
 
-import numpy as np
 import pandas as pd
 
 CLINICAL_FAMILIES = ["dorv_tunnel", "baffle_planner_tps", "papvr"]

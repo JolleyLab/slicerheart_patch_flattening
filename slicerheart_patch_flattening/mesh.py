@@ -8,7 +8,6 @@ spline warping, normals and geodesics; everything else is numpy/scipy.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Optional
 
 import numpy as np
 import vtk
@@ -35,7 +34,7 @@ class TriMesh:
     def n_faces(self) -> int:
         return self.F.shape[0]
 
-    def copy(self) -> "TriMesh":
+    def copy(self) -> TriMesh:
         return TriMesh(self.V.copy(), self.F.copy(), self.name, dict(self.meta))
 
     # --------------------------------------------------------------- geometry
@@ -181,7 +180,7 @@ class TriMesh:
         return pd
 
     @classmethod
-    def from_vtk(cls, pd: vtk.vtkPolyData, name: str = "mesh") -> "TriMesh":
+    def from_vtk(cls, pd: vtk.vtkPolyData, name: str = "mesh") -> TriMesh:
         tri = vtk.vtkTriangleFilter()
         tri.SetInputData(pd)
         tri.PassLinesOff()
@@ -209,7 +208,7 @@ class TriMesh:
         w.Write()
 
     @classmethod
-    def load(cls, path: str) -> "TriMesh":
+    def load(cls, path: str) -> TriMesh:
         if path.endswith(".stl"):
             r = vtk.vtkSTLReader()
         elif path.endswith(".ply"):
@@ -231,13 +230,13 @@ class TriMesh:
         return cls.from_vtk(pd, name=os.path.splitext(os.path.basename(path))[0])
 
     # ------------------------------------------------------------- utilities
-    def remove_unreferenced(self) -> "TriMesh":
+    def remove_unreferenced(self) -> TriMesh:
         used = np.unique(self.F)
         remap = -np.ones(self.n_vertices, dtype=np.int64)
         remap[used] = np.arange(len(used))
         return TriMesh(self.V[used], remap[self.F], self.name, dict(self.meta))
 
-    def orient_consistently(self, outward_hint: Optional[np.ndarray] = None) -> "TriMesh":
+    def orient_consistently(self, outward_hint: np.ndarray | None = None) -> TriMesh:
         """Use vtkPolyDataNormals to make face orientation consistent."""
         n = vtk.vtkPolyDataNormals()
         n.SetInputData(self.to_vtk())

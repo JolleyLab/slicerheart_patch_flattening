@@ -28,7 +28,7 @@ import numpy as np
 from scipy.optimize import minimize
 from scipy.sparse.linalg import LinearOperator, cg, lgmres
 
-from .warp_membrane import WarpMembrane, Material, MMHG_TO_MPA
+from .warp_membrane import MMHG_TO_MPA, Material, WarpMembrane
 
 
 # ---------------------------------------------------------------------------

@@ -3,12 +3,11 @@
 import numpy as np
 import pytest
 import vtk
+from conftest import rigid_distance
 from vtk.util import numpy_support as vnp
 
-from slicerheart_patch_flattening.slicer_api import flatten_polydata, available_methods, closest_vertices
 from slicerheart_patch_flattening.geometric import METHODS, flatten
-from slicerheart_patch_flattening.mesh import TriMesh
-from conftest import rigid_distance
+from slicerheart_patch_flattening.slicer_api import available_methods, closest_vertices, flatten_polydata
 
 
 def test_available_methods():

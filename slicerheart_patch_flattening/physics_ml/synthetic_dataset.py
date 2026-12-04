@@ -26,11 +26,11 @@ import os
 
 import numpy as np
 
+from ..geometric.darts import recommend_darts
+from ..geometric.methods import flatten
 from ..library import generators as G
 from ..mesh import TriMesh
-from ..geometric.methods import flatten
 from ..metrics import distortion_metrics
-from ..geometric.darts import recommend_darts
 
 
 def random_shape(rng: np.random.Generator, h: float = 1.0, wide: bool = True) -> TriMesh:
@@ -211,8 +211,8 @@ def make_sample(
     if pressure_mmhg is not None:
         # physics labels: inflated states of the ARAP template sewn on the suture line, for each
         # (pressure, material) pair; pressure_mmhg may be a list, material a list of Material
-        from .warp_membrane import Material
         from .inverse import inflate
+        from .warp_membrane import Material
 
         pressures = list(np.atleast_1d(pressure_mmhg))
         materials = material if isinstance(material, (list, tuple)) else [material or Material()]

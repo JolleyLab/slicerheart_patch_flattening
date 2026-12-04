@@ -27,8 +27,8 @@ import scipy.sparse as sp
 from scipy.sparse.csgraph import dijkstra
 
 from ..mesh import TriMesh
-from .methods import flatten
 from .common import FlatResult
+from .methods import flatten
 
 
 # ---------------------------------------------------------------------------

@@ -22,7 +22,7 @@ import zipfile
 
 import numpy as np
 
-from .data import featurize, M_SURFACE
+from .data import M_SURFACE, featurize
 
 
 def _read_npz(data: bytes | str, name: str = "") -> dict:

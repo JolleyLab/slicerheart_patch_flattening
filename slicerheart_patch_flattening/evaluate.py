@@ -15,18 +15,16 @@ Outputs
 from __future__ import annotations
 
 import argparse
-import json
 import os
 
-import numpy as np
 import pandas as pd
 
-from .mesh import TriMesh
-from .geometric.methods import flatten, METHODS
-from .metrics import distortion_metrics, KEY_METRICS
-from .uncertainty import method_spread, refinement_sensitivity
-from .geometric.darts import recommend_darts, flatten_with_darts
 from . import export, viz
+from .geometric.darts import flatten_with_darts, recommend_darts
+from .geometric.methods import flatten
+from .mesh import TriMesh
+from .metrics import KEY_METRICS, distortion_metrics
+from .uncertainty import method_spread, refinement_sensitivity
 
 DEFAULT_METHODS = [
     "pca_projection",

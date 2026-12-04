@@ -3,9 +3,9 @@
 Default method: ARAP (see pipeline.flatten_recommended and README "Recommendation").
 """
 
+from .geometric import METHODS, flatten
 from .mesh import TriMesh
-from .geometric import flatten, METHODS
-from .pipeline import flatten_recommended, DEFAULT_METHOD
+from .pipeline import DEFAULT_METHOD, flatten_recommended
 
 __version__ = "0.2.0"
-__all__ = ["TriMesh", "flatten", "METHODS", "flatten_recommended", "DEFAULT_METHOD"]
+__all__ = ["DEFAULT_METHOD", "METHODS", "TriMesh", "flatten", "flatten_recommended"]

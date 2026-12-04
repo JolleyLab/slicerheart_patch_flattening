@@ -1,10 +1,11 @@
 """Synthetic baffle library: generators, shape validity, reproducibility, manifest I/O."""
 
 import numpy as np
-
-from slicerheart_patch_flattening.library import generators as G, build_library, write_library, load_library
-from slicerheart_patch_flattening.library.build import shape_summary
 from conftest import euler_characteristic
+
+from slicerheart_patch_flattening.library import build_library, load_library, write_library
+from slicerheart_patch_flattening.library import generators as G
+from slicerheart_patch_flattening.library.build import shape_summary
 
 FAMILIES = {
     "control_developable",

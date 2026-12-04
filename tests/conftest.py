@@ -13,7 +13,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from slicerheart_patch_flattening.library import generators as G, build_library
+from slicerheart_patch_flattening.library import build_library
+from slicerheart_patch_flattening.library import generators as G
 from slicerheart_patch_flattening.mesh import TriMesh
 
 # target edge length (mm) of the analytic test shapes: coarse enough for a fast run,

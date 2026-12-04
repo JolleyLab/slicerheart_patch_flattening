@@ -31,8 +31,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from .geometric.common import count_flips, jacobians, rest_edge_matrices, singular_values_2x2
 from .mesh import TriMesh
-from .geometric.common import jacobians, rest_edge_matrices, singular_values_2x2, count_flips
 
 TOL_ABS_MM = 0.1  # Kizilski et al. 2025 tolerance on patch width/length change
 TOL_REL = 0.005  # 0.5 %

@@ -2,9 +2,9 @@
 
 import numpy as np
 import pytest
+from conftest import euler_characteristic
 
 from slicerheart_patch_flattening.mesh import TriMesh
-from conftest import euler_characteristic
 
 
 def test_is_a_disk(analytic_shape):

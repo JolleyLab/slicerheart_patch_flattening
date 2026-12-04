@@ -21,9 +21,9 @@ import numpy as np
 import vtk
 from vtk.util import numpy_support as vnp
 
-from .mesh import TriMesh
-from .geometric.methods import flatten, METHODS
 from .geometric.common import FlatResult
+from .geometric.methods import METHODS, flatten
+from .mesh import TriMesh
 from .metrics import distortion_metrics, per_vertex_stretch
 
 

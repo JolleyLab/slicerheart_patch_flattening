@@ -8,8 +8,8 @@ the same diverging scale centred on zero (saddle vs dome).
 
 from __future__ import annotations
 
-import numpy as np
 import matplotlib
+import numpy as np
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt

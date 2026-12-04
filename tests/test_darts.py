@@ -1,16 +1,16 @@
 """Dart recommendation, mesh cutting and re-flattening."""
 
 import numpy as np
+from conftest import euler_characteristic
 
 from slicerheart_patch_flattening.geometric import flatten
 from slicerheart_patch_flattening.geometric.darts import (
-    recommend_darts,
     cut_mesh_along_path,
     flatten_with_darts,
+    recommend_darts,
     smoothed_curvature,
 )
 from slicerheart_patch_flattening.metrics import distortion_metrics
-from conftest import euler_characteristic
 
 
 def test_smoothed_curvature(sphere_cap, half_cylinder):

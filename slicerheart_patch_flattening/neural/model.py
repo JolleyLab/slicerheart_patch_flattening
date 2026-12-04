@@ -12,6 +12,7 @@ Circular convolutions respect the closed boundary; the canonical frame removes r
 motion, so no rotation augmentation is needed. The output is added to the projected
 boundary to give the predicted outline.
 """
+
 from __future__ import annotations
 
 import torch
@@ -25,7 +26,7 @@ class CircConv(nn.Module):
         self.pad = k // 2
         self.conv = nn.Conv1d(cin, cout, k)
 
-    def forward(self, x):                       # x: (B, C, K)
+    def forward(self, x):  # x: (B, C, K)
         x = Fnn.pad(x, (self.pad, self.pad), mode="circular")
         return self.conv(x)
 
@@ -33,20 +34,32 @@ class CircConv(nn.Module):
 class OutlineSurrogate(nn.Module):
     def __init__(self, hidden: int = 128, n_scalars: int = 3):
         super().__init__()
-        self.b1 = CircConv(3, 64); self.b2 = CircConv(64, hidden); self.b3 = CircConv(hidden, hidden)
-        self.s1 = nn.Linear(6, 64); self.s2 = nn.Linear(64, hidden); self.s3 = nn.Linear(hidden, 256)
+        self.b1 = CircConv(3, 64)
+        self.b2 = CircConv(64, hidden)
+        self.b3 = CircConv(hidden, hidden)
+        self.s1 = nn.Linear(6, 64)
+        self.s2 = nn.Linear(64, hidden)
+        self.s3 = nn.Linear(hidden, 256)
         g = hidden + 256
-        self.d1 = CircConv(hidden + g, hidden); self.d2 = CircConv(hidden, hidden); self.d3 = CircConv(hidden, 2)
+        self.d1 = CircConv(hidden + g, hidden)
+        self.d2 = CircConv(hidden, hidden)
+        self.d3 = CircConv(hidden, 2)
         self.scalar_head = nn.Sequential(nn.Linear(g, 128), nn.GELU(), nn.Linear(128, n_scalars))
 
     def forward(self, boundary, surface):
         # boundary (B,K,3), surface (B,M,6)
         x = boundary.transpose(1, 2)
-        h = Fnn.gelu(self.b1(x)); h = Fnn.gelu(self.b2(h)); h = Fnn.gelu(self.b3(h))      # (B,H,K)
-        s = Fnn.gelu(self.s1(surface)); s = Fnn.gelu(self.s2(s)); s = self.s3(s)            # (B,M,256)
-        s = s.max(dim=1).values                                                            # (B,256)
-        g = torch.cat([h.max(dim=2).values, s], dim=1)                                      # (B,H+256)
+        h = Fnn.gelu(self.b1(x))
+        h = Fnn.gelu(self.b2(h))
+        h = Fnn.gelu(self.b3(h))  # (B,H,K)
+        s = Fnn.gelu(self.s1(surface))
+        s = Fnn.gelu(self.s2(s))
+        s = self.s3(s)  # (B,M,256)
+        s = s.max(dim=1).values  # (B,256)
+        g = torch.cat([h.max(dim=2).values, s], dim=1)  # (B,H+256)
         gb = g[:, :, None].expand(-1, -1, h.shape[2])
         z = torch.cat([h, gb], dim=1)
-        z = Fnn.gelu(self.d1(z)); z = Fnn.gelu(self.d2(z)); resid = self.d3(z).transpose(1, 2)   # (B,K,2)
+        z = Fnn.gelu(self.d1(z))
+        z = Fnn.gelu(self.d2(z))
+        resid = self.d3(z).transpose(1, 2)  # (B,K,2)
         return resid, self.scalar_head(g)

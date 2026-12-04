@@ -27,6 +27,7 @@ Materials (per-area energy, multiplied by thickness t):
 
 Units: mm, N, MPa (N/mm^2). 1 mmHg = 1.333e-4 MPa.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -44,13 +45,13 @@ MAT_STVK, MAT_NEOHOOKEAN, MAT_HGO = 0, 1, 2
 
 @dataclass
 class Material:
-    model: str = "stvk"          # stvk | neo_hookean | hgo
-    E: float = 10.0              # Young's modulus, MPa (pericardium ~ 10-50 MPa in the toe/linear range)
+    model: str = "stvk"  # stvk | neo_hookean | hgo
+    E: float = 10.0  # Young's modulus, MPa (pericardium ~ 10-50 MPa in the toe/linear range)
     nu: float = 0.3
-    thickness: float = 0.3       # mm (CardioCel ~0.3 mm; porcine BPA ~1 mm per Kizilski et al. 2025)
-    k1: float = 0.0              # HGO fibre stiffness, MPa
-    k2: float = 1.0              # HGO fibre exponent
-    fiber_angle_deg: float = 0.0 # in template (2D rest) coordinates
+    thickness: float = 0.3  # mm (CardioCel ~0.3 mm; porcine BPA ~1 mm per Kizilski et al. 2025)
+    k1: float = 0.0  # HGO fibre stiffness, MPa
+    k2: float = 1.0  # HGO fibre exponent
+    fiber_angle_deg: float = 0.0  # in template (2D rest) coordinates
 
     @property
     def model_id(self) -> int:
@@ -61,7 +62,7 @@ class Material:
         return self.E / (2 * (1 + self.nu))
 
     @property
-    def lam(self) -> float:            # plane-stress Lame parameter
+    def lam(self) -> float:  # plane-stress Lame parameter
         return self.E * self.nu / (1 - self.nu**2)
 
     @property
@@ -70,8 +71,9 @@ class Material:
 
     def params(self) -> np.ndarray:
         a = np.deg2rad(self.fiber_angle_deg)
-        return np.array([self.model_id, self.mu, self.lam, self.thickness, self.k1, self.k2,
-                         np.cos(a), np.sin(a)], dtype=np.float64)
+        return np.array(
+            [self.model_id, self.mu, self.lam, self.thickness, self.k1, self.k2, np.cos(a), np.sin(a)], dtype=np.float64
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -129,12 +131,18 @@ def rest_matrix_3d(p0: wp.vec3d, p1: wp.vec3d, p2: wp.vec3d) -> wp.mat22d:
 
 
 @wp.kernel
-def flatten_energy_kernel(rest: wp.array(dtype=wp.vec3d), x: wp.array(dtype=wp.vec2d),
-                          faces: wp.array(dtype=wp.int32, ndim=2), prm: wp.array(dtype=wp.float64),
-                          energy: wp.array(dtype=wp.float64)):
+def flatten_energy_kernel(
+    rest: wp.array(dtype=wp.vec3d),
+    x: wp.array(dtype=wp.vec2d),
+    faces: wp.array(dtype=wp.int32, ndim=2),
+    prm: wp.array(dtype=wp.float64),
+    energy: wp.array(dtype=wp.float64),
+):
     """Level 1: 3D rest triangle -> 2D deformed triangle."""
     f = wp.tid()
-    i0 = faces[f, 0]; i1 = faces[f, 1]; i2 = faces[f, 2]
+    i0 = faces[f, 0]
+    i1 = faces[f, 1]
+    i2 = faces[f, 2]
     X = rest_matrix_3d(rest[i0], rest[i1], rest[i2])
     A = wp.float64(0.5) * wp.abs(wp.determinant(X))
     U = rest_matrix_2d(x[i0], x[i1], x[i2])
@@ -145,16 +153,25 @@ def flatten_energy_kernel(rest: wp.array(dtype=wp.vec3d), x: wp.array(dtype=wp.v
 
 
 @wp.kernel
-def inflate_energy_kernel(tmpl: wp.array(dtype=wp.vec2d), x: wp.array(dtype=wp.vec3d),
-                          faces: wp.array(dtype=wp.int32, ndim=2), prm: wp.array(dtype=wp.float64),
-                          pressure: wp.float64, energy: wp.array(dtype=wp.float64)):
+def inflate_energy_kernel(
+    tmpl: wp.array(dtype=wp.vec2d),
+    x: wp.array(dtype=wp.vec3d),
+    faces: wp.array(dtype=wp.int32, ndim=2),
+    prm: wp.array(dtype=wp.float64),
+    pressure: wp.float64,
+    energy: wp.array(dtype=wp.float64),
+):
     """Level 2: 2D template triangle -> 3D deformed triangle, plus pressure potential."""
     f = wp.tid()
-    i0 = faces[f, 0]; i1 = faces[f, 1]; i2 = faces[f, 2]
+    i0 = faces[f, 0]
+    i1 = faces[f, 1]
+    i2 = faces[f, 2]
     X = rest_matrix_2d(tmpl[i0], tmpl[i1], tmpl[i2])
     A = wp.float64(0.5) * wp.abs(wp.determinant(X))
     Xi = wp.inverse(X)
-    p0 = x[i0]; p1 = x[i1]; p2 = x[i2]
+    p0 = x[i0]
+    p1 = x[i1]
+    p2 = x[i2]
     e1 = p1 - p0
     e2 = p2 - p0
     # deformation gradient F (3x2) = [e1 e2] Xi ; C = F^T F (2x2)
@@ -168,18 +185,28 @@ def inflate_energy_kernel(tmpl: wp.array(dtype=wp.vec2d), x: wp.array(dtype=wp.v
 
 
 @wp.kernel
-def bending_energy_kernel(x: wp.array(dtype=wp.vec3d), hinges: wp.array(dtype=wp.int32, ndim=2),
-                          hinge_w: wp.array(dtype=wp.float64), theta0: wp.array(dtype=wp.float64),
-                          kb: wp.float64, energy: wp.array(dtype=wp.float64)):
+def bending_energy_kernel(
+    x: wp.array(dtype=wp.vec3d),
+    hinges: wp.array(dtype=wp.int32, ndim=2),
+    hinge_w: wp.array(dtype=wp.float64),
+    theta0: wp.array(dtype=wp.float64),
+    kb: wp.float64,
+    energy: wp.array(dtype=wp.float64),
+):
     """Discrete-shell hinge energy kb * w_e * (theta - theta0)^2 over interior edges.
     hinges[e] = (a, b, c, d): edge a-b, opposite vertices c (face 1) and d (face 2)."""
     e = wp.tid()
-    a = x[hinges[e, 0]]; b = x[hinges[e, 1]]; c = x[hinges[e, 2]]; d = x[hinges[e, 3]]
+    a = x[hinges[e, 0]]
+    b = x[hinges[e, 1]]
+    c = x[hinges[e, 2]]
+    d = x[hinges[e, 3]]
     ev = b - a
     n1 = wp.cross(ev, c - a)
     n2 = wp.cross(d - a, ev)
-    l1 = wp.length(n1); l2 = wp.length(n2)
-    n1 = n1 / l1; n2 = n2 / l2
+    l1 = wp.length(n1)
+    l2 = wp.length(n2)
+    n1 = n1 / l1
+    n2 = n2 / l2
     eh = wp.normalize(ev)
     s = wp.dot(wp.cross(n1, n2), eh)
     cth = wp.dot(n1, n2)
@@ -212,8 +239,16 @@ class WarpMembrane:
     mode='inflate': rest = 2D template (n,2); x = 3D positions (n,3); pressure in MPa
     """
 
-    def __init__(self, faces: np.ndarray, rest: np.ndarray, material: Material, mode: str,
-                 pressure_mpa: float = 0.0, bending: bool = True, device: str = "cpu"):
+    def __init__(
+        self,
+        faces: np.ndarray,
+        rest: np.ndarray,
+        material: Material,
+        mode: str,
+        pressure_mpa: float = 0.0,
+        bending: bool = True,
+        device: str = "cpu",
+    ):
         self.device = device
         self.mode = mode
         self.material = material
@@ -225,21 +260,29 @@ class WarpMembrane:
         self.pressure = float(pressure_mpa)
         self.energy = wp.zeros(1, dtype=wp.float64, device=device, requires_grad=True)
         if mode == "flatten":
-            self.rest = wp.array(np.ascontiguousarray(rest, dtype=np.float64), dtype=wp.vec3d, device=device, requires_grad=True)
+            self.rest = wp.array(
+                np.ascontiguousarray(rest, dtype=np.float64), dtype=wp.vec3d, device=device, requires_grad=True
+            )
             self.x = wp.zeros(self.n, dtype=wp.vec2d, device=device, requires_grad=True)
             self.dim = 2
         elif mode == "inflate":
-            self.rest = wp.array(np.ascontiguousarray(rest, dtype=np.float64), dtype=wp.vec2d, device=device, requires_grad=True)
+            self.rest = wp.array(
+                np.ascontiguousarray(rest, dtype=np.float64), dtype=wp.vec2d, device=device, requires_grad=True
+            )
             self.x = wp.zeros(self.n, dtype=wp.vec3d, device=device, requires_grad=True)
             self.dim = 3
             self.bending = bending
             if bending:
                 H = _hinges(self.F)
                 rest2 = np.asarray(rest, dtype=np.float64)
+
                 def area(fi):
                     t = rest2[self.F[fi]]
-                    return 0.5 * abs((t[1, 0] - t[0, 0]) * (t[2, 1] - t[0, 1]) - (t[1, 1] - t[0, 1]) * (t[2, 0] - t[0, 0]))
-                w = np.array([np.sum((rest2[h[1]] - rest2[h[0]])**2) / (area(h[4]) + area(h[5])) for h in H])
+                    return 0.5 * abs(
+                        (t[1, 0] - t[0, 0]) * (t[2, 1] - t[0, 1]) - (t[1, 1] - t[0, 1]) * (t[2, 0] - t[0, 0])
+                    )
+
+                w = np.array([np.sum((rest2[h[1]] - rest2[h[0]]) ** 2) / (area(h[4]) + area(h[5])) for h in H])
                 self.hinges = wp.array(np.ascontiguousarray(H[:, :4], dtype=np.int32), dtype=wp.int32, device=device)
                 self.hinge_w = wp.array(w, dtype=wp.float64, device=device)
                 self.theta0 = wp.zeros(len(H), dtype=wp.float64, device=device)
@@ -250,22 +293,37 @@ class WarpMembrane:
     # -- energy and gradient with respect to the unknown positions x --------------
     def _launch(self):
         if self.mode == "flatten":
-            wp.launch(flatten_energy_kernel, dim=self.m,
-                      inputs=[self.rest, self.x, self.faces_wp, self.prm], outputs=[self.energy], device=self.device)
+            wp.launch(
+                flatten_energy_kernel,
+                dim=self.m,
+                inputs=[self.rest, self.x, self.faces_wp, self.prm],
+                outputs=[self.energy],
+                device=self.device,
+            )
         else:
-            wp.launch(inflate_energy_kernel, dim=self.m,
-                      inputs=[self.rest, self.x, self.faces_wp, self.prm, wp.float64(self.pressure)],
-                      outputs=[self.energy], device=self.device)
+            wp.launch(
+                inflate_energy_kernel,
+                dim=self.m,
+                inputs=[self.rest, self.x, self.faces_wp, self.prm, wp.float64(self.pressure)],
+                outputs=[self.energy],
+                device=self.device,
+            )
             if self.bending and len(self.hinge_w) > 0:
-                wp.launch(bending_energy_kernel, dim=len(self.hinge_w),
-                          inputs=[self.x, self.hinges, self.hinge_w, self.theta0, wp.float64(self.kb)],
-                          outputs=[self.energy], device=self.device)
+                wp.launch(
+                    bending_energy_kernel,
+                    dim=len(self.hinge_w),
+                    inputs=[self.x, self.hinges, self.hinge_w, self.theta0, wp.float64(self.kb)],
+                    outputs=[self.energy],
+                    device=self.device,
+                )
 
     def energy_grad(self, x_np: np.ndarray, wrt: str = "x"):
         """Total potential energy and its gradient w.r.t. x (default) or w.r.t. the rest configuration."""
         self.x.assign(np.ascontiguousarray(x_np.reshape(self.n, self.dim), dtype=np.float64))
         self.energy.zero_()
-        self.x.grad.zero_(); self.rest.grad.zero_(); self.energy.grad.zero_()
+        self.x.grad.zero_()
+        self.rest.grad.zero_()
+        self.energy.grad.zero_()
         tape = wp.Tape()
         with tape:
             self._launch()
@@ -276,11 +334,19 @@ class WarpMembrane:
         return E, g
 
     # -- quasi-static equilibrium ------------------------------------------------
-    def solve(self, x0: np.ndarray, fixed_idx: np.ndarray | None = None, fixed_pos: np.ndarray | None = None,
-              max_iter: int = 2000, tol: float = 1e-12, verbose: bool = False):
+    def solve(
+        self,
+        x0: np.ndarray,
+        fixed_idx: np.ndarray | None = None,
+        fixed_pos: np.ndarray | None = None,
+        max_iter: int = 2000,
+        tol: float = 1e-12,
+        verbose: bool = False,
+    ):
         """Minimise the total potential over the free vertices (L-BFGS, scipy) with Dirichlet
         constraints on fixed_idx. Returns (x, info)."""
         from scipy.optimize import minimize
+
         x = np.array(x0, dtype=np.float64).reshape(self.n, self.dim)
         fixed_idx = np.asarray(fixed_idx if fixed_idx is not None else [], dtype=np.int64)
         if len(fixed_idx):
@@ -292,11 +358,21 @@ class WarpMembrane:
             E, g = self.energy_grad(x)
             return E, g[free].ravel()
 
-        res = minimize(fg, x[free].ravel(), jac=True, method="L-BFGS-B",
-                       options=dict(maxiter=max_iter, ftol=tol, gtol=1e-10, maxcor=30))
+        res = minimize(
+            fg,
+            x[free].ravel(),
+            jac=True,
+            method="L-BFGS-B",
+            options=dict(maxiter=max_iter, ftol=tol, gtol=1e-10, maxcor=30),
+        )
         x[free] = res.x.reshape(-1, self.dim)
-        return x, dict(energy=float(res.fun), iterations=int(res.nit), converged=bool(res.success),
-                       message=str(res.message), free=free)
+        return x, dict(
+            energy=float(res.fun),
+            iterations=int(res.nit),
+            converged=bool(res.success),
+            message=str(res.message),
+            free=free,
+        )
 
     # -- Hessian-vector product by central differences of the gradient (for the adjoint) --
     def hess_vec(self, x: np.ndarray, v: np.ndarray, eps: float = 1e-6) -> np.ndarray:

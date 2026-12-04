@@ -1,4 +1,5 @@
 """The vtkPolyData entry point used by the SlicerHeart Baffle Planner."""
+
 import numpy as np
 import pytest
 import vtk
@@ -29,7 +30,7 @@ def test_roundtrip(half_cylinder, method):
         arr = out.GetPointData().GetArray(name)
         assert arr is not None and arr.GetNumberOfTuples() == pd.GetNumberOfPoints()
         assert np.isfinite(vnp.vtk_to_numpy(arr)).all()
-    assert np.abs(vnp.vtk_to_numpy(out.GetPointData().GetArray("stretch_s1")) - 1).max() < 0.01   # developable
+    assert np.abs(vnp.vtk_to_numpy(out.GetPointData().GetArray("stretch_s1")) - 1).max() < 0.01  # developable
     P = vnp.vtk_to_numpy(out.GetPoints().GetData())
     assert np.all(P[:, 2] == 0) and np.allclose(P[:, :2], res.uv)
     assert M["flipped_triangles"] == 0 and M["passes_size_tolerance"]
@@ -81,7 +82,9 @@ def test_accepts_non_triangle_polydata(sphere_cap):
     for i, f in enumerate(F):
         if i not in (a, b):
             cells.InsertNextCell(3, [int(x) for x in f])
-    pd = vtk.vtkPolyData(); pd.SetPoints(pts); pd.SetPolys(cells)
+    pd = vtk.vtkPolyData()
+    pd.SetPoints(pts)
+    pd.SetPolys(cells)
     out, res, M = flatten_polydata(pd, "arap")
     assert out.GetNumberOfCells() == sphere_cap.n_faces and M["flipped_triangles"] == 0
 

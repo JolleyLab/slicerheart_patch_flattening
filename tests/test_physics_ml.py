@@ -1,6 +1,7 @@
 """The Warp membrane track (CPU): material models against closed forms, gradients against finite
 differences, the pressurised membrane against Hencky's solution, forward inflation and the adjoint
 inverse. Skipped when warp is not installed."""
+
 import numpy as np
 import pytest
 
@@ -30,10 +31,11 @@ def disk(radius=10.0, h=1.0):
 # Material models
 # ---------------------------------------------------------------------------
 
+
 def test_material_parameters():
     m = Material("stvk", E=10.0, nu=0.3, thickness=0.3)
     assert abs(m.mu - 10 / 2.6) < 1e-12
-    assert abs(m.lam - 10 * 0.3 / (1 - 0.09)) < 1e-12                       # plane stress
+    assert abs(m.lam - 10 * 0.3 / (1 - 0.09)) < 1e-12  # plane stress
     assert abs(m.bending_stiffness - 10 * 0.027 / (12 * 0.91)) < 1e-12
     assert m.params().shape == (8,) and m.params()[0] == m.model_id
     assert Material("stvk").model_id != Material("neo_hookean").model_id != Material("hgo").model_id
@@ -66,8 +68,8 @@ def test_hgo_fibres_only_in_tension():
     hgo = Material("hgo", E=10.0, nu=0.3, thickness=0.3, k1=5.0, k2=1.0, fiber_angle_deg=0.0)
     E_iso = lambda x: WarpMembrane(d.F, T, iso, "inflate", bending=False).energy_grad(x)[0]
     E_hgo = lambda x: WarpMembrane(d.F, T, hgo, "inflate", bending=False).energy_grad(x)[0]
-    along = d.V * np.array([1.1, 1.0, 1.0])          # fibres stretched: I4 = 1.21
-    across = d.V * np.array([1.0, 1.1, 1.0])         # fibres unloaded: I4 = 1
+    along = d.V * np.array([1.1, 1.0, 1.0])  # fibres stretched: I4 = 1.21
+    across = d.V * np.array([1.0, 1.1, 1.0])  # fibres unloaded: I4 = 1
     fibre = 5.0 / 2.0 * (np.exp(1.0 * 0.21**2) - 1) * 0.3 * d.area()
     assert abs(E_hgo(along) - E_iso(along) - fibre) < 1e-9 * fibre
     assert abs(E_hgo(across) - E_iso(across)) < 1e-12 * E_iso(across)
@@ -81,6 +83,7 @@ def test_hgo_fibres_only_in_tension():
 # ---------------------------------------------------------------------------
 # Flattening (level 1)
 # ---------------------------------------------------------------------------
+
 
 def test_warp_flatten_matches_numpy_membrane(cap):
     """The Warp StVK membrane flattening reproduces the scipy/numpy membrane_stvk method."""
@@ -129,6 +132,7 @@ def test_flatten_energy_small_for_developable(half_cylinder, half_cylinder_domai
 # Inflation (level 2)
 # ---------------------------------------------------------------------------
 
+
 def test_inflate_zero_pressure_is_the_template():
     """Without pressure, a template sewn onto its own (planar) outline stays flat and unstrained."""
     d = disk()
@@ -165,14 +169,14 @@ def test_hencky_pressurised_circular_membrane(pressure_mmhg, metrics):
     w0 = np.abs(x[:, 2]).max()
     hencky = 0.662 * a * (q * a / (E * h)) ** (1 / 3)
     assert abs(w0 - hencky) / hencky < 0.03
-    assert np.abs(x[:, 2]).argmax() == np.linalg.norm(d.V[:, :2], axis=1).argmin()   # at the centre
+    assert np.abs(x[:, 2]).argmax() == np.linalg.norm(d.V[:, :2], axis=1).argmin()  # at the centre
     metrics.record(f"physics/hencky/p{pressure_mmhg:g}/relative_error", abs(w0 - hencky) / hencky, atol=0.002)
 
 
 def test_bending_stiffens_the_membrane():
     d = disk(10.0, 1.0)
     loop = d.boundary_loop()
-    mat = Material("stvk", E=10.0, nu=0.3, thickness=1.0)      # thick: bending matters
+    mat = Material("stvk", E=10.0, nu=0.3, thickness=1.0)  # thick: bending matters
     x0, _, _ = inflate(d.V[:, :2], d.F, loop, d.V[loop], 60.0, mat, bending=False, max_iter=5000)
     x1, _, _ = inflate(d.V[:, :2], d.F, loop, d.V[loop], 60.0, mat, bending=True, max_iter=5000)
     assert 0 < np.abs(x1[:, 2]).max() < np.abs(x0[:, 2]).max()

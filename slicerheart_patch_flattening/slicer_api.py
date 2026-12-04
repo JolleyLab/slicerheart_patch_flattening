@@ -14,6 +14,7 @@ Slicer dependency; inside Slicer the caller passes
 Only the patch surface is considered: the heart model, clipping and markups
 stay in the Baffle Planner.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -33,9 +34,13 @@ def closest_vertices(mesh: TriMesh, points_world: np.ndarray) -> np.ndarray:
     return d.argmin(axis=1)
 
 
-def flatten_polydata(polydata: vtk.vtkPolyData, method: str = "arap",
-                     fixed_points_world: np.ndarray | None = None,
-                     with_metrics: bool = True, **kw):
+def flatten_polydata(
+    polydata: vtk.vtkPolyData,
+    method: str = "arap",
+    fixed_points_world: np.ndarray | None = None,
+    with_metrics: bool = True,
+    **kw,
+):
     """Flatten an open surface.
 
     Returns (flat_polydata, result, metrics). `flat_polydata` carries point data

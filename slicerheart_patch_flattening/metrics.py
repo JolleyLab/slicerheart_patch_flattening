@@ -26,6 +26,7 @@ groups:
 Also reported: fold-overs (inverted triangles), and shape-intrinsic developability
 measures (integrated |Gaussian curvature|) that bound what any flattening can do.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -33,8 +34,8 @@ import numpy as np
 from .mesh import TriMesh
 from .geometric.common import jacobians, rest_edge_matrices, singular_values_2x2, count_flips
 
-TOL_ABS_MM = 0.1     # Kizilski et al. 2025 tolerance on patch width/length change
-TOL_REL = 0.005      # 0.5 %
+TOL_ABS_MM = 0.1  # Kizilski et al. 2025 tolerance on patch width/length change
+TOL_REL = 0.005  # 0.5 %
 
 
 def _wstats(x: np.ndarray, w: np.ndarray) -> dict:
@@ -72,8 +73,7 @@ def feret_pairs(uv: np.ndarray, loop: np.ndarray):
     return (int(loop[i]), int(loop[j])), (int(loop[k]), int(loop[l]))
 
 
-def distortion_metrics(mesh: TriMesh, uv: np.ndarray, tol_abs: float = TOL_ABS_MM,
-                       tol_rel: float = TOL_REL) -> dict:
+def distortion_metrics(mesh: TriMesh, uv: np.ndarray, tol_abs: float = TOL_ABS_MM, tol_rel: float = TOL_REL) -> dict:
     """All metrics for one flattening. Returns a flat dict (JSON/CSV friendly)."""
     s1, s2, area, J = per_face_stretch(mesh, uv)
     w = area
@@ -110,7 +110,8 @@ def distortion_metrics(mesh: TriMesh, uv: np.ndarray, tol_abs: float = TOL_ABS_M
     out["edge_rel_err_p95_abs_pct"] = float(np.percentile(np.abs(rel), 95) * 100)
     out["edge_rel_err_max_abs_pct"] = float(np.abs(rel).max() * 100)
     loop = mesh.boundary_loop()
-    B3 = mesh.V[loop]; B2 = uv[loop]
+    B3 = mesh.V[loop]
+    B2 = uv[loop]
     b3 = np.linalg.norm(np.roll(B3, -1, 0) - B3, axis=1)
     b2 = np.linalg.norm(np.roll(B2, -1, 0) - B2, axis=1)
     brel = (b2 - b3) / b3
@@ -125,17 +126,24 @@ def distortion_metrics(mesh: TriMesh, uv: np.ndarray, tol_abs: float = TOL_ABS_M
 
     # -- 3. template length / width vs geodesic (Kizilski-style check) -----------------
     (i, j), (k, l) = feret_pairs(uv, loop)
-    L2d = float(np.linalg.norm(uv[i] - uv[j])); L3d = mesh.geodesic_distance(i, j)
-    W2d = float(np.linalg.norm(uv[k] - uv[l])); W3d = mesh.geodesic_distance(k, l)
-    out["length_2d_mm"] = L2d; out["length_geodesic_3d_mm"] = L3d
-    out["width_2d_mm"] = W2d; out["width_geodesic_3d_mm"] = W3d
-    out["length_err_mm"] = L2d - L3d; out["length_err_pct"] = (L2d / L3d - 1) * 100 if L3d else np.nan
-    out["width_err_mm"] = W2d - W3d; out["width_err_pct"] = (W2d / W3d - 1) * 100 if W3d else np.nan
+    L2d = float(np.linalg.norm(uv[i] - uv[j]))
+    L3d = mesh.geodesic_distance(i, j)
+    W2d = float(np.linalg.norm(uv[k] - uv[l]))
+    W3d = mesh.geodesic_distance(k, l)
+    out["length_2d_mm"] = L2d
+    out["length_geodesic_3d_mm"] = L3d
+    out["width_2d_mm"] = W2d
+    out["width_geodesic_3d_mm"] = W3d
+    out["length_err_mm"] = L2d - L3d
+    out["length_err_pct"] = (L2d / L3d - 1) * 100 if L3d else np.nan
+    out["width_err_mm"] = W2d - W3d
+    out["width_err_pct"] = (W2d / W3d - 1) * 100 if W3d else np.nan
     # Note: the reference is the exact polyhedral geodesic (pygeodesic) when available;
     # with the Dijkstra fallback the 3D reference is a few percent too long.
     out["passes_size_tolerance"] = bool(
-        (abs(out["length_err_mm"]) <= tol_abs or abs(out["length_err_pct"]) <= tol_rel * 100) and
-        (abs(out["width_err_mm"]) <= tol_abs or abs(out["width_err_pct"]) <= tol_rel * 100))
+        (abs(out["length_err_mm"]) <= tol_abs or abs(out["length_err_pct"]) <= tol_rel * 100)
+        and (abs(out["width_err_mm"]) <= tol_abs or abs(out["width_err_pct"]) <= tol_rel * 100)
+    )
 
     # -- 4. intrinsic developability of the input shape ------------------------------
     defects = mesh.angle_defects()
@@ -162,10 +170,21 @@ def per_vertex_stretch(mesh: TriMesh, uv: np.ndarray) -> dict:
 
 
 KEY_METRICS = [
-    "area_total_error_pct", "stretch_L2", "stretch_Linf", "stretch_min",
-    "principal_stretch_absdev_p95", "principal_stretch_absdev_max",
-    "conformal_ratio_mean", "angle_err_deg_p95",
-    "edge_rel_err_p95_abs_pct", "edge_rel_err_max_abs_pct",
-    "boundary_edge_rel_err_max_abs_pct", "boundary_cumulative_mismatch_mm", "perimeter_err_pct",
-    "length_err_mm", "width_err_mm", "passes_size_tolerance", "flipped_triangles",
+    "area_total_error_pct",
+    "stretch_L2",
+    "stretch_Linf",
+    "stretch_min",
+    "principal_stretch_absdev_p95",
+    "principal_stretch_absdev_max",
+    "conformal_ratio_mean",
+    "angle_err_deg_p95",
+    "edge_rel_err_p95_abs_pct",
+    "edge_rel_err_max_abs_pct",
+    "boundary_edge_rel_err_max_abs_pct",
+    "boundary_cumulative_mismatch_mm",
+    "perimeter_err_pct",
+    "length_err_mm",
+    "width_err_mm",
+    "passes_size_tolerance",
+    "flipped_triangles",
 ]

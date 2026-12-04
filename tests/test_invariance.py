@@ -1,5 +1,6 @@
 """A flattening must not depend on the world coordinate system of the input (LPS/RAS, rotation,
 translation, reflection) nor on the order of the faces; scaling the input scales the template."""
+
 import numpy as np
 import pytest
 
@@ -8,11 +9,28 @@ from slicerheart_patch_flattening.metrics import distortion_metrics
 from slicerheart_patch_flattening.mesh import TriMesh
 from conftest import WORLD_TRANSFORMS, transformed, rigid_distance
 
-METHODS = ["lscm", "arap", "cetm", "bff_lite", "symmetric_dirichlet", "membrane_stvk", "spring", "tutte",
-           "harmonic", "pca_projection"]
+METHODS = [
+    "lscm",
+    "arap",
+    "cetm",
+    "bff_lite",
+    "symmetric_dirichlet",
+    "membrane_stvk",
+    "spring",
+    "tutte",
+    "harmonic",
+    "pca_projection",
+]
 # metrics that are dimensionless (must agree exactly), and metrics in mm (scale with the input)
-DIMENSIONLESS = ["stretch_Linf", "stretch_min", "area_total_error_pct", "edge_rel_err_max_abs_pct",
-                 "angle_err_deg_p95", "perimeter_err_pct", "flipped_triangles"]
+DIMENSIONLESS = [
+    "stretch_Linf",
+    "stretch_min",
+    "area_total_error_pct",
+    "edge_rel_err_max_abs_pct",
+    "angle_err_deg_p95",
+    "perimeter_err_pct",
+    "flipped_triangles",
+]
 IN_MM = ["boundary_cumulative_mismatch_mm", "perimeter_3d_mm", "length_2d_mm", "width_2d_mm"]
 
 
@@ -55,11 +73,11 @@ def test_face_order(sphere_cap, method):
 def test_vertex_order(sphere_cap, method):
     """Renumbering the vertices must give the same template (compared vertex by vertex)."""
     rng = np.random.default_rng(5)
-    perm = rng.permutation(sphere_cap.n_vertices)      # new index of old vertex i is perm[i]
+    perm = rng.permutation(sphere_cap.n_vertices)  # new index of old vertex i is perm[i]
     inv = np.argsort(perm)
     renumbered = TriMesh(sphere_cap.V[inv], perm[sphere_cap.F])
     uv0 = flatten(sphere_cap, method).uv
-    uv1 = flatten(renumbered, method).uv[perm]          # back in the original order
+    uv1 = flatten(renumbered, method).uv[perm]  # back in the original order
     assert rigid_distance(uv1, uv0) < 1e-6
 
 

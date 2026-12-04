@@ -1,4 +1,5 @@
 """Uncertainty analysis: method spread and mesh-refinement sensitivity."""
+
 import numpy as np
 
 from slicerheart_patch_flattening.geometric import flatten
@@ -37,7 +38,9 @@ def test_subdivide(sphere_cap):
     assert fine.n_faces == 4 * sphere_cap.n_faces
     assert fine.n_vertices == sphere_cap.n_vertices + len(sphere_cap.edges())
     assert np.allclose(fine.V[: sphere_cap.n_vertices], sphere_cap.V)
-    assert abs(fine.area() - sphere_cap.area()) < 1e-6 * sphere_cap.area()   # linear subdivision keeps the polyhedron (VTK single precision)
+    assert (
+        abs(fine.area() - sphere_cap.area()) < 1e-6 * sphere_cap.area()
+    )  # linear subdivision keeps the polyhedron (VTK single precision)
     assert fine.check_orientation()
 
 

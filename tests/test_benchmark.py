@@ -1,5 +1,6 @@
 """The benchmark harness and its Markdown/PDF report on a few shapes (the full benchmark runs in
 the benchmark workflow)."""
+
 import os
 
 import pytest
@@ -13,9 +14,17 @@ pytestmark = pytest.mark.benchmark
 @pytest.fixture(scope="module")
 def eval_dir(tmp_path_factory, library):
     out = tmp_path_factory.mktemp("eval")
-    shapes = [library[0], library[3], library[6]]          # developable control, sphere cap, one tunnel
-    df = run_benchmark(shapes, ["lscm", "arap"], str(out), do_darts=True, do_refinement=True,
-                       do_figures=True, do_templates=True, verbose=False)
+    shapes = [library[0], library[3], library[6]]  # developable control, sphere cap, one tunnel
+    df = run_benchmark(
+        shapes,
+        ["lscm", "arap"],
+        str(out),
+        do_darts=True,
+        do_refinement=True,
+        do_figures=True,
+        do_templates=True,
+        verbose=False,
+    )
     return out, df
 
 

@@ -14,6 +14,7 @@
 
 Each is registered in METHODS by algorithms/__init__.py.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -21,16 +22,24 @@ import scipy.sparse as sp
 from scipy.optimize import minimize
 
 from ..mesh import TriMesh
-from .common import (FlatResult, Timer, canonical_pose, count_flips, laplacian, rest_edge_matrices,
-                     solve_with_constraints)
+from .common import (
+    FlatResult,
+    Timer,
+    canonical_pose,
+    count_flips,
+    laplacian,
+    rest_edge_matrices,
+    solve_with_constraints,
+)
 from .methods import arap, lscm
 
 
 # ---------------------------------------------------------------------------
 # 1. Symmetric Dirichlet
 # ---------------------------------------------------------------------------
-def symmetric_dirichlet(mesh: TriMesh, init: np.ndarray | None = None, max_iter: int = 500,
-                        tol: float = 1e-10, **kw) -> FlatResult:
+def symmetric_dirichlet(
+    mesh: TriMesh, init: np.ndarray | None = None, max_iter: int = 500, tol: float = 1e-10, **kw
+) -> FlatResult:
     """Minimise sum_f A_f (|J_f|_F^2 + |J_f^{-1}|_F^2) = sum A (s1^2 + s2^2 + 1/s1^2 + 1/s2^2).
 
     Symmetric in stretch and compression and infinite for a degenerate or flipped
@@ -40,7 +49,8 @@ def symmetric_dirichlet(mesh: TriMesh, init: np.ndarray | None = None, max_iter:
     """
     with Timer() as t:
         X, Xinv, area = rest_edge_matrices(mesh)
-        F = mesh.F; n = mesh.n_vertices
+        F = mesh.F
+        n = mesh.n_vertices
         XinvT = np.transpose(Xinv, (0, 2, 1))
         if init is None:
             init = arap(mesh).uv
@@ -54,8 +64,10 @@ def symmetric_dirichlet(mesh: TriMesh, init: np.ndarray | None = None, max_iter:
             if np.any(det <= 1e-12):
                 return np.inf, np.zeros(2 * n)
             Jinv = np.empty_like(J)
-            Jinv[:, 0, 0] = J[:, 1, 1]; Jinv[:, 0, 1] = -J[:, 0, 1]
-            Jinv[:, 1, 0] = -J[:, 1, 0]; Jinv[:, 1, 1] = J[:, 0, 0]
+            Jinv[:, 0, 0] = J[:, 1, 1]
+            Jinv[:, 0, 1] = -J[:, 0, 1]
+            Jinv[:, 1, 0] = -J[:, 1, 0]
+            Jinv[:, 1, 1] = J[:, 0, 0]
             Jinv /= det[:, None, None]
             W = np.einsum("fij,fij->f", J, J) + np.einsum("fij,fij->f", Jinv, Jinv)
             E = np.sum(area * W)
@@ -63,22 +75,40 @@ def symmetric_dirichlet(mesh: TriMesh, init: np.ndarray | None = None, max_iter:
             dW = 2 * J - 2 * (JinvT @ Jinv @ JinvT)
             G = area[:, None, None] * (dW @ XinvT)
             g = np.zeros((n, 2))
-            g1 = G[:, :, 0]; g2 = G[:, :, 1]
-            np.add.at(g, F[:, 1], g1); np.add.at(g, F[:, 2], g2); np.add.at(g, F[:, 0], -(g1 + g2))
+            g1 = G[:, :, 0]
+            g2 = G[:, :, 1]
+            np.add.at(g, F[:, 1], g1)
+            np.add.at(g, F[:, 2], g2)
+            np.add.at(g, F[:, 0], -(g1 + g2))
             return E, g.ravel()
 
-        res = minimize(fg, init.ravel(), jac=True, method="L-BFGS-B",
-                       options=dict(maxiter=max_iter, ftol=tol, gtol=1e-9))
+        res = minimize(
+            fg, init.ravel(), jac=True, method="L-BFGS-B", options=dict(maxiter=max_iter, ftol=tol, gtol=1e-9)
+        )
         uv = canonical_pose(res.x.reshape(n, 2))
-    return FlatResult(uv, "symmetric_dirichlet", {}, t.elapsed, int(res.nit), bool(res.success),
-                      {"flips": count_flips(mesh, uv), "energy": float(res.fun)})
+    return FlatResult(
+        uv,
+        "symmetric_dirichlet",
+        {},
+        t.elapsed,
+        int(res.nit),
+        bool(res.success),
+        {"flips": count_flips(mesh, uv), "energy": float(res.fun)},
+    )
 
 
 # ---------------------------------------------------------------------------
 # 2. Membrane + suture-line length constraint
 # ---------------------------------------------------------------------------
-def membrane_suture(mesh: TriMesh, nu: float = 0.3, suture_weight: float = 50.0,
-                    init: np.ndarray | None = None, max_iter: int = 800, tol: float = 1e-11, **kw) -> FlatResult:
+def membrane_suture(
+    mesh: TriMesh,
+    nu: float = 0.3,
+    suture_weight: float = 50.0,
+    init: np.ndarray | None = None,
+    max_iter: int = 800,
+    tol: float = 1e-11,
+    **kw,
+) -> FlatResult:
     """StVK membrane energy (as membrane_stvk) plus w * sum_{boundary edges} (|du| - l)^2 / l.
 
     The boundary springs are stiff relative to the membrane (Young's modulus 1 on
@@ -90,8 +120,10 @@ def membrane_suture(mesh: TriMesh, nu: float = 0.3, suture_weight: float = 50.0,
     """
     with Timer() as t:
         X, Xinv, area = rest_edge_matrices(mesh)
-        F = mesh.F; n = mesh.n_vertices
-        mu = 1.0 / (2 * (1 + nu)); lam = nu / (1 - nu**2)
+        F = mesh.F
+        n = mesh.n_vertices
+        mu = 1.0 / (2 * (1 + nu))
+        lam = nu / (1 - nu**2)
         XinvT = np.transpose(Xinv, (0, 2, 1))
         be = mesh.boundary_edges()
         l0 = np.linalg.norm(mesh.V[be[:, 0]] - mesh.V[be[:, 1]], axis=1)
@@ -111,22 +143,34 @@ def membrane_suture(mesh: TriMesh, nu: float = 0.3, suture_weight: float = 50.0,
             S = 2 * mu * Eg + lam * trE[:, None, None] * np.eye(2)
             G = area[:, None, None] * ((Fd @ S) @ XinvT)
             g = np.zeros((n, 2))
-            g1 = G[:, :, 0]; g2 = G[:, :, 1]
-            np.add.at(g, F[:, 1], g1); np.add.at(g, F[:, 2], g2); np.add.at(g, F[:, 0], -(g1 + g2))
+            g1 = G[:, :, 0]
+            g2 = G[:, :, 1]
+            np.add.at(g, F[:, 1], g1)
+            np.add.at(g, F[:, 2], g2)
+            np.add.at(g, F[:, 0], -(g1 + g2))
             # boundary springs
             d = uv[be[:, 0]] - uv[be[:, 1]]
             l = np.linalg.norm(d, axis=1)
             r = l - l0
             E += suture_weight * np.sum(r * r / l0)
             ge = (2 * suture_weight * r / (l0 * np.maximum(l, 1e-12)))[:, None] * d
-            np.add.at(g, be[:, 0], ge); np.add.at(g, be[:, 1], -ge)
+            np.add.at(g, be[:, 0], ge)
+            np.add.at(g, be[:, 1], -ge)
             return E, g.ravel()
 
-        res = minimize(fg, init.ravel(), jac=True, method="L-BFGS-B",
-                       options=dict(maxiter=max_iter, ftol=tol, gtol=1e-9))
+        res = minimize(
+            fg, init.ravel(), jac=True, method="L-BFGS-B", options=dict(maxiter=max_iter, ftol=tol, gtol=1e-9)
+        )
         uv = canonical_pose(res.x.reshape(n, 2))
-    return FlatResult(uv, "membrane_suture", dict(nu=nu, suture_weight=suture_weight), t.elapsed,
-                      int(res.nit), bool(res.success), {"flips": count_flips(mesh, uv), "energy": float(res.fun)})
+    return FlatResult(
+        uv,
+        "membrane_suture",
+        dict(nu=nu, suture_weight=suture_weight),
+        t.elapsed,
+        int(res.nit),
+        bool(res.success),
+        {"flips": count_flips(mesh, uv), "energy": float(res.fun)},
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -155,7 +199,7 @@ def bff_lite(mesh: TriMesh, boundary_scale: str = "lengths", **kw) -> FlatResult
         loop = mesh.boundary_loop()
         k = len(loop)
         L = laplacian(mesh, "cotangent")
-        defects = mesh.angle_defects()              # interior: 2pi - sum, boundary: pi - sum
+        defects = mesh.angle_defects()  # interior: 2pi - sum, boundary: pi - sum
         isb = mesh.is_boundary_vertex()
         Kint = np.where(isb, 0.0, defects)
         # 1-2. interior scale factor with u_B = 0 (lengths) ; Poisson: L u = K
@@ -174,10 +218,10 @@ def bff_lite(mesh: TriMesh, boundary_scale: str = "lengths", **kw) -> FlatResult
             raise ValueError(boundary_scale)
         # total turning must be 2*pi; distribute any discrete mismatch evenly
         k_new = k_new + (2 * np.pi - k_new.sum()) / k
-        theta = np.cumsum(k_new)                      # direction of edge i after turning at vertex i
+        theta = np.cumsum(k_new)  # direction of edge i after turning at vertex i
         dirs = np.c_[np.cos(theta), np.sin(theta)]
         steps = dirs * l_new[:, None]
-        gap = steps.sum(axis=0)                       # closure error
+        gap = steps.sum(axis=0)  # closure error
         # least-squares closure: subtract gap distributed proportionally to edge length
         steps = steps - (l_new / l_new.sum())[:, None] * gap[None]
         poly = np.cumsum(steps, axis=0)
@@ -185,8 +229,15 @@ def bff_lite(mesh: TriMesh, boundary_scale: str = "lengths", **kw) -> FlatResult
         # 5. harmonic extension of both coordinates
         uv = solve_with_constraints(L, np.zeros((n, 2)), loop, poly)
         uv = canonical_pose(uv)
-    return FlatResult(uv, "bff_lite", dict(boundary_scale=boundary_scale), t.elapsed, 1, True,
-                      {"flips": count_flips(mesh, uv), "closure_error_mm": float(np.linalg.norm(gap))})
+    return FlatResult(
+        uv,
+        "bff_lite",
+        dict(boundary_scale=boundary_scale),
+        t.elapsed,
+        1,
+        True,
+        {"flips": count_flips(mesh, uv), "closure_error_mm": float(np.linalg.norm(gap))},
+    )
 
 
 EXTRA_METHODS = {
@@ -227,7 +278,7 @@ def cetm(mesh: TriMesh, max_iter: int = 50, tol: float = 1e-9, **kw) -> FlatResu
     with Timer() as t:
         n = mesh.n_vertices
         F = mesh.F
-        L0 = mesh.edge_lengths()                       # (m,3) opposite v0,v1,v2
+        L0 = mesh.edge_lengths()  # (m,3) opposite v0,v1,v2
         isb = mesh.is_boundary_vertex()
         free = np.where(~isb)[0]
         u = np.zeros(n)
@@ -240,8 +291,9 @@ def cetm(mesh: TriMesh, max_iter: int = 50, tol: float = 1e-9, **kw) -> FlatResu
             ang, bad = _flat_angles(mesh, lnew)
             if bad:
                 break
-            s = np.zeros(n); np.add.at(s, F.ravel(), ang.ravel())
-            K = 2 * np.pi - s                          # interior defects of the new metric
+            s = np.zeros(n)
+            np.add.at(s, F.ravel(), ang.ravel())
+            K = 2 * np.pi - s  # interior defects of the new metric
             r = K[free]
             if np.abs(r).max() < tol:
                 converged = True
@@ -251,7 +303,8 @@ def cetm(mesh: TriMesh, max_iter: int = 50, tol: float = 1e-9, **kw) -> FlatResu
             I = np.concatenate([F[:, 1], F[:, 2], F[:, 0]])
             Jj = np.concatenate([F[:, 2], F[:, 0], F[:, 1]])
             W = 0.5 * np.concatenate([cot[:, 0], cot[:, 1], cot[:, 2]])
-            Wm = sp.coo_matrix((W, (I, Jj)), shape=(n, n)); Wm = (Wm + Wm.T).tocsr()
+            Wm = sp.coo_matrix((W, (I, Jj)), shape=(n, n))
+            Wm = (Wm + Wm.T).tocsr()
             Lap = sp.diags(np.asarray(Wm.sum(1)).ravel()) - Wm
             Lff = Lap[free][:, free].tocsc()
             du = sp.linalg.spsolve(Lff, r)
@@ -261,14 +314,18 @@ def cetm(mesh: TriMesh, max_iter: int = 50, tol: float = 1e-9, **kw) -> FlatResu
         lnew = L0 * np.exp(0.5 * np.stack([uf[:, 1] + uf[:, 2], uf[:, 0] + uf[:, 2], uf[:, 0] + uf[:, 1]], 1))
         uv = _layout_flat_metric(mesh, lnew)
         uv = canonical_pose(uv)
-    return FlatResult(uv, "cetm", {}, t.elapsed, it, converged,
-                      {"flips": count_flips(mesh, uv), "max_abs_u": float(np.abs(u).max())})
+    return FlatResult(
+        uv, "cetm", {}, t.elapsed, it, converged, {"flips": count_flips(mesh, uv), "max_abs_u": float(np.abs(u).max())}
+    )
 
 
 def _layout_flat_metric(mesh: TriMesh, lnew: np.ndarray) -> np.ndarray:
     """Place triangles in the plane from per-face edge lengths, BFS over the dual graph."""
     from collections import deque
-    F = mesh.F; n = mesh.n_vertices; m = mesh.n_faces
+
+    F = mesh.F
+    n = mesh.n_vertices
+    m = mesh.n_faces
     # face adjacency through shared edges
     edge_faces = {}
     for fi, f in enumerate(F):
@@ -279,8 +336,9 @@ def _layout_flat_metric(mesh: TriMesh, lnew: np.ndarray) -> np.ndarray:
     # first face
     f0 = 0
     a, b, c = F[f0]
-    la, lb, lc = lnew[f0]            # la opposite a = |bc|, lb = |ca|, lc = |ab|
-    uv[a] = (0.0, 0.0); uv[b] = (lc, 0.0)
+    la, lb, lc = lnew[f0]  # la opposite a = |bc|, lb = |ca|, lc = |ab|
+    uv[a] = (0.0, 0.0)
+    uv[b] = (lc, 0.0)
     cx = (lb**2 - la**2 + lc**2) / (2 * lc)
     cy = np.sqrt(max(lb**2 - cx**2, 0.0))
     uv[c] = (cx, cy)
@@ -301,11 +359,13 @@ def _layout_flat_metric(mesh: TriMesh, lnew: np.ndarray) -> np.ndarray:
                 # lengths in face g: opposite index j is edge between the other two
                 lg = lnew[g]
                 ia, ib = list(gf).index(a), list(gf).index(b)
-                l_ca = lg[ib]   # edge opposite b = |c a|
-                l_cb = lg[ia]   # edge opposite a = |c b|
+                l_ca = lg[ib]  # edge opposite b = |c a|
+                l_cb = lg[ia]  # edge opposite a = |c b|
                 l_ab = lg[kk]
                 pa, pb = uv[a], uv[b]
-                d = pb - pa; dn = np.linalg.norm(d); d = d / dn
+                d = pb - pa
+                dn = np.linalg.norm(d)
+                d = d / dn
                 x = (l_ca**2 - l_cb**2 + dn**2) / (2 * dn)
                 y = np.sqrt(max(l_ca**2 - x**2, 0.0))
                 perp = np.array([-d[1], d[0]])
@@ -334,6 +394,7 @@ def exp_map(mesh: TriMesh, center: int | None = None, n_interior_paths: int = 15
     subsample of interior vertices; the rest are interpolated harmonically.
     """
     import pygeodesic.geodesic as geo
+
     with Timer() as t:
         n = mesh.n_vertices
         rng = np.random.default_rng(seed)
@@ -352,14 +413,18 @@ def exp_map(mesh: TriMesh, center: int | None = None, n_interior_paths: int = 15
             a, b, c = mesh.V[f]
             nrm += np.cross(b - a, c - a)
         nrm /= np.linalg.norm(nrm)
-        e1 = np.cross(nrm, [1.0, 0, 0]);
+        e1 = np.cross(nrm, [1.0, 0, 0])
         if np.linalg.norm(e1) < 0.3:
             e1 = np.cross(nrm, [0, 1.0, 0])
-        e1 /= np.linalg.norm(e1); e2 = np.cross(nrm, e1)
+        e1 /= np.linalg.norm(e1)
+        e2 = np.cross(nrm, e1)
         loop = mesh.boundary_loop()
-        sample = np.unique(np.r_[loop, rng.choice(np.where(~isb)[0], min(n_interior_paths, (~isb).sum()), replace=False)])
+        sample = np.unique(
+            np.r_[loop, rng.choice(np.where(~isb)[0], min(n_interior_paths, (~isb).sum()), replace=False)]
+        )
         sample = sample[sample != center]
-        dirs = np.zeros((n, 2)); known = np.zeros(n, dtype=bool)
+        dirs = np.zeros((n, 2))
+        known = np.zeros(n, dtype=bool)
         for v in sample:
             _, path = g.geodesicDistance(center, int(v))
             if len(path) < 2:
@@ -370,18 +435,27 @@ def exp_map(mesh: TriMesh, center: int | None = None, n_interior_paths: int = 15
             if np.linalg.norm(d) < 1e-12:
                 continue
             d /= np.linalg.norm(d)
-            dirs[v] = (np.dot(d, e1), np.dot(d, e2)); known[v] = True
+            dirs[v] = (np.dot(d, e1), np.dot(d, e2))
+            known[v] = True
         # harmonic interpolation of the unit directions for the remaining vertices
         L = laplacian(mesh, "cotangent")
         fixed = np.where(known)[0]
         D = solve_with_constraints(L, np.zeros((n, 2)), fixed, dirs[fixed])
-        nd = np.linalg.norm(D, axis=1); nd[nd < 1e-12] = 1.0
+        nd = np.linalg.norm(D, axis=1)
+        nd[nd < 1e-12] = 1.0
         D = D / nd[:, None]
         uv = r[:, None] * D
         uv[center] = 0.0
         uv = canonical_pose(uv)
-    return FlatResult(uv, "exp_map", dict(center=int(center)), t.elapsed, 1, True,
-                      {"flips": count_flips(mesh, uv), "n_exact_paths": int(len(sample))})
+    return FlatResult(
+        uv,
+        "exp_map",
+        dict(center=int(center)),
+        t.elapsed,
+        1,
+        True,
+        {"flips": count_flips(mesh, uv), "n_exact_paths": int(len(sample))},
+    )
 
 
 def lscm_perimeter(mesh: TriMesh, **kw) -> FlatResult:
@@ -392,8 +466,10 @@ def lscm_perimeter(mesh: TriMesh, **kw) -> FlatResult:
     return r
 
 
-EXTRA_METHODS.update({
-    "cetm": cetm,
-    "exp_map": exp_map,
-    "lscm_perimeter": lscm_perimeter,
-})
+EXTRA_METHODS.update(
+    {
+        "cetm": cetm,
+        "exp_map": exp_map,
+        "lscm_perimeter": lscm_perimeter,
+    }
+)

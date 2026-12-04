@@ -6,6 +6,7 @@
 Outputs in --out: synthetic_library/, eval/ (results_long.csv, summary_by_family.csv,
 uncertainty.csv, darts.csv, figures/, templates/), report.md, report.pdf.
 """
+
 import argparse
 import os
 import sys
@@ -35,17 +36,31 @@ def main():
         methods = a.methods or ["lscm", "arap", "membrane_stvk", "pca_projection"]
     write_library(os.path.join(a.out, "synthetic_library"), shapes)
     eval_dir = os.path.join(a.out, "eval")
-    run_benchmark(shapes, methods, eval_dir, do_darts=not a.quick, do_refinement=not a.quick,
-                  do_figures=True, do_templates=not (a.quick or a.no_templates))
+    run_benchmark(
+        shapes,
+        methods,
+        eval_dir,
+        do_darts=not a.quick,
+        do_refinement=not a.quick,
+        do_figures=True,
+        do_templates=not (a.quick or a.no_templates),
+    )
     # library gallery for the report
-    import matplotlib; matplotlib.use("Agg")
+    import matplotlib
+
+    matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    ncol = 6; nrow = (len(shapes) + ncol - 1) // ncol
+
+    ncol = 6
+    nrow = (len(shapes) + ncol - 1) // ncol
     fig = plt.figure(figsize=(3.3 * ncol, 3.2 * nrow))
     for i, m in enumerate(shapes):
-        ax = fig.add_subplot(nrow, ncol, i + 1, projection="3d"); viz.plot_shape_3d(ax, m, title=m.name)
-    fig.tight_layout(); os.makedirs(os.path.join(eval_dir, "figures"), exist_ok=True)
-    fig.savefig(os.path.join(eval_dir, "figures", "library_gallery.png"), dpi=70); plt.close(fig)
+        ax = fig.add_subplot(nrow, ncol, i + 1, projection="3d")
+        viz.plot_shape_3d(ax, m, title=m.name)
+    fig.tight_layout()
+    os.makedirs(os.path.join(eval_dir, "figures"), exist_ok=True)
+    fig.savefig(os.path.join(eval_dir, "figures", "library_gallery.png"), dpi=70)
+    plt.close(fig)
     md, pdf = write_report(eval_dir, os.path.join(a.out, "report.md"), os.path.join(a.out, "report.pdf"))
     print(f"report: {md}\n        {pdf}\ntotal {time.time() - t0:.0f} s")
 

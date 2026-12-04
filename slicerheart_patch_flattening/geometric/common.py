@@ -17,6 +17,7 @@ Conventions
   values (sigma_1 >= sigma_2) are the principal stretches that all distortion
   metrics are built from (Sander et al. 2001; Hormann & Greiner 2000).
 """
+
 from __future__ import annotations
 
 import time
@@ -32,7 +33,8 @@ from ..mesh import TriMesh
 @dataclass
 class FlatResult:
     """Output of a flattening solver."""
-    uv: np.ndarray                      # (n, 2) flattened vertex positions (mm)
+
+    uv: np.ndarray  # (n, 2) flattened vertex positions (mm)
     method: str
     params: dict = field(default_factory=dict)
     time_s: float = 0.0
@@ -94,7 +96,7 @@ def jacobians(mesh: TriMesh, uv: np.ndarray, Xinv: np.ndarray | None = None) -> 
     if Xinv is None:
         _, Xinv, _ = rest_edge_matrices(mesh)
     u0, u1, u2 = uv[mesh.F[:, 0]], uv[mesh.F[:, 1]], uv[mesh.F[:, 2]]
-    U = np.stack([u1 - u0, u2 - u0], axis=2)      # (m,2,2) columns = flattened edges
+    U = np.stack([u1 - u0, u2 - u0], axis=2)  # (m,2,2) columns = flattened edges
     return U @ Xinv
 
 
@@ -111,7 +113,7 @@ def singular_values_2x2(J: np.ndarray):
 # ---------------------------------------------------------------------------
 def cotangent_weights(mesh: TriMesh) -> tuple[np.ndarray, np.ndarray]:
     """Edges (k,2) and their cotangent weights w_ij = 0.5 (cot alpha + cot beta)."""
-    ang = mesh.face_angles()                      # angle at vertex k opposite edge k
+    ang = mesh.face_angles()  # angle at vertex k opposite edge k
     cot = 1.0 / np.tan(np.clip(ang, 1e-6, np.pi - 1e-6))
     F = mesh.F
     # edge opposite vertex 0 is (1,2), etc.
@@ -152,13 +154,15 @@ def mean_value_weights(mesh: TriMesh) -> sp.csr_matrix:
     V = mesh.V
     rows, cols, vals = [], [], []
     for k in range(3):
-        i = F[:, k]                 # angle at i
+        i = F[:, k]  # angle at i
         j1 = F[:, (k + 1) % 3]
         j2 = F[:, (k + 2) % 3]
         t = np.tan(0.5 * ang[:, k])
         for j in (j1, j2):
             L = np.linalg.norm(V[i] - V[j], axis=1)
-            rows.append(i); cols.append(j); vals.append(t / L)
+            rows.append(i)
+            cols.append(j)
+            vals.append(t / L)
     W = sp.coo_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), shape=(n, n))
     return W.tocsr()
 

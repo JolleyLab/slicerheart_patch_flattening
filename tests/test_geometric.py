@@ -1,5 +1,6 @@
 """Geometric flattening methods: exactness on developable shapes, known orderings on curved
 shapes, cross-check against libigl, whole-library sanity, regression metrics."""
+
 import numpy as np
 import pytest
 
@@ -11,8 +12,20 @@ from slicerheart_patch_flattening.mesh import TriMesh
 from conftest import rigid_distance, DEVELOPABLE_SHAPES, ANALYTIC_SHAPES
 
 # free-boundary methods (expected to be isometric on a developable surface)
-FREE_BOUNDARY = ["lscm", "lscm_edge", "lscm_perimeter", "asap", "arap", "arap_hybrid", "spring", "membrane_stvk",
-                 "membrane_suture", "symmetric_dirichlet", "cetm", "bff_lite"]
+FREE_BOUNDARY = [
+    "lscm",
+    "lscm_edge",
+    "lscm_perimeter",
+    "asap",
+    "arap",
+    "arap_hybrid",
+    "spring",
+    "membrane_stvk",
+    "membrane_suture",
+    "symmetric_dirichlet",
+    "cetm",
+    "bff_lite",
+]
 # fixed-boundary methods (the boundary is mapped onto a circle: never isometric, never flipped)
 FIXED_BOUNDARY = ["tutte", "harmonic", "mean_value"]
 # the methods compared on the whole library on every run
@@ -21,7 +34,9 @@ LIBRARY_METHODS = ["lscm", "arap", "cetm"]
 
 def test_registry():
     assert set(FREE_BOUNDARY + FIXED_BOUNDARY + ["pca_projection"]) <= set(METHODS)
-    assert {"symmetric_dirichlet", "cetm", "bff_lite", "membrane_suture", "lscm_perimeter", "exp_map"} <= set(EXTRA_METHODS)
+    assert {"symmetric_dirichlet", "cetm", "bff_lite", "membrane_suture", "lscm_perimeter", "exp_map"} <= set(
+        EXTRA_METHODS
+    )
     for name, fn in METHODS.items():
         assert callable(fn), name
     with pytest.raises(KeyError):
@@ -52,7 +67,9 @@ def test_developable_is_isometric(shape, method, metrics):
     assert abs(M["perimeter_err_pct"]) < 0.1
     assert M["passes_size_tolerance"]
     metrics.record(f"geometric/{shape}/{method}/edge_rel_err_max_abs_pct", M["edge_rel_err_max_abs_pct"], atol=0.01)
-    metrics.record(f"geometric/{shape}/{method}/boundary_cumulative_mismatch_mm", M["boundary_cumulative_mismatch_mm"], atol=0.01)
+    metrics.record(
+        f"geometric/{shape}/{method}/boundary_cumulative_mismatch_mm", M["boundary_cumulative_mismatch_mm"], atol=0.01
+    )
 
 
 @pytest.mark.parametrize("method", ["lscm", "arap", "cetm", "bff_lite", "symmetric_dirichlet", "membrane_stvk"])
@@ -60,7 +77,7 @@ def test_half_cylinder_recovers_exact_template(half_cylinder, half_cylinder_doma
     """The cylinder lift is an isometry of its parameter domain, so the domain is the exact flat
     template and the flattening must coincide with it up to a rigid motion."""
     uv = flatten(half_cylinder, method).uv
-    assert rigid_distance(uv, half_cylinder_domain.V) < 0.05       # mm, on a 20 x 16 mm patch
+    assert rigid_distance(uv, half_cylinder_domain.V) < 0.05  # mm, on a 20 x 16 mm patch
 
 
 @pytest.mark.parametrize("method", FIXED_BOUNDARY)
@@ -122,7 +139,7 @@ def test_conformal_vs_isometric_tradeoff(sphere_cap, metrics):
     assert Ma["edge_rel_err_mean_abs_pct"] < Ml["edge_rel_err_mean_abs_pct"]
     assert Ml["angle_err_deg_p95"] < Ma["angle_err_deg_p95"]
     assert Ml["conformal_ratio_mean"] < Ma["conformal_ratio_mean"]
-    assert Ml["angle_err_deg_mean"] < 1.0                       # conformal: angles essentially preserved
+    assert Ml["angle_err_deg_mean"] < 1.0  # conformal: angles essentially preserved
     for name, M in (("lscm", Ml), ("arap", Ma)):
         metrics.record(f"geometric/sphere_cap/{name}/stretch_Linf", M["stretch_Linf"], atol=1e-4)
         metrics.record(f"geometric/sphere_cap/{name}/isometric_err_mean", M["isometric_err_mean"], atol=1e-6)
@@ -135,9 +152,11 @@ def test_area_error_bounded_on_curved_shapes(sphere_cap, saddle, metrics):
     for name, m in (("sphere_cap", sphere_cap), ("saddle", saddle)):
         M = distortion_metrics(m, flatten(m, "arap").uv)
         assert M["flipped_triangles"] == 0
-        assert abs(M["area_total_error_pct"]) < 1.0                 # ARAP keeps the total area
+        assert abs(M["area_total_error_pct"]) < 1.0  # ARAP keeps the total area
         assert 0.85 < M["stretch_min"] and M["stretch_Linf"] < 1.15
-        metrics.record(f"geometric/{name}/arap/boundary_cumulative_mismatch_mm", M["boundary_cumulative_mismatch_mm"], atol=0.01)
+        metrics.record(
+            f"geometric/{name}/arap/boundary_cumulative_mismatch_mm", M["boundary_cumulative_mismatch_mm"], atol=0.01
+        )
         metrics.record(f"geometric/{name}/arap/edge_rel_err_p95_abs_pct", M["edge_rel_err_p95_abs_pct"], atol=0.01)
 
 
@@ -175,7 +194,7 @@ def test_rescale_modes(sphere_cap, mode):
         e = sphere_cap.edges()
         l3 = np.linalg.norm(sphere_cap.V[e[:, 0]] - sphere_cap.V[e[:, 1]], axis=1)
         l2 = np.linalg.norm(uv[e[:, 0]] - uv[e[:, 1]], axis=1)
-        assert abs(np.dot(l3 - l2, l2)) < 1e-9 * np.dot(l2, l2)      # least-squares optimum: residual orthogonal to l2
+        assert abs(np.dot(l3 - l2, l2)) < 1e-9 * np.dot(l2, l2)  # least-squares optimum: residual orthogonal to l2
     else:
         assert s == 1.0
     with pytest.raises(ValueError):
@@ -198,15 +217,22 @@ def test_whole_library(library, method, metrics):
         by_family.setdefault(m.meta["family"], []).append(M)
     for family, Ms in by_family.items():
         metrics.record(f"library/{family}/{method}/stretch_Linf_max", max(M["stretch_Linf"] for M in Ms), atol=1e-3)
-        metrics.record(f"library/{family}/{method}/edge_rel_err_p95_abs_pct_median",
-                       np.median([M["edge_rel_err_p95_abs_pct"] for M in Ms]), atol=0.01)
-        metrics.record(f"library/{family}/{method}/boundary_cumulative_mismatch_mm_median",
-                       np.median([M["boundary_cumulative_mismatch_mm"] for M in Ms]), atol=0.01)
+        metrics.record(
+            f"library/{family}/{method}/edge_rel_err_p95_abs_pct_median",
+            np.median([M["edge_rel_err_p95_abs_pct"] for M in Ms]),
+            atol=0.01,
+        )
+        metrics.record(
+            f"library/{family}/{method}/boundary_cumulative_mismatch_mm_median",
+            np.median([M["boundary_cumulative_mismatch_mm"] for M in Ms]),
+            atol=0.01,
+        )
 
 
 def test_developabilize_reduces_curvature(sphere_cap):
     pytest.importorskip("torch")
     from slicerheart_patch_flattening.geometric.developabilize import developabilize
+
     r = developabilize(sphere_cap, alpha=1e-5, max_iter=200)
     assert r["total_abs_K_after_deg"] < r["total_abs_K_before_deg"]
     assert r["displacement_mm"][sphere_cap.is_boundary_vertex()].max() < 1e-9

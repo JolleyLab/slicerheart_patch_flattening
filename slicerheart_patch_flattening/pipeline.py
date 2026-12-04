@@ -18,6 +18,7 @@ Outcome of the two benchmark passes (README, "Results" and "Wider exploration"):
 `flatten_recommended(mesh)` returns everything needed by a planner UI or the
 Slicer API in one call.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -39,7 +40,7 @@ class RecommendedTemplate:
     method: str
     result: FlatResult
     metrics: dict
-    darts: list = field(default_factory=list)              # proposals (empty if not needed)
+    darts: list = field(default_factory=list)  # proposals (empty if not needed)
     darted_result: FlatResult | None = None
     darted_mesh: TriMesh | None = None
     darted_metrics: dict | None = None
@@ -52,20 +53,30 @@ class RecommendedTemplate:
 
     def summary(self) -> str:
         M = self.metrics
-        lines = [f"{self.method}: max stretch {M['stretch_Linf']:.3f}, min stretch {M['stretch_min']:.3f}, "
-                 f"edge error p95 {M['edge_rel_err_p95_abs_pct']:.1f} %, suture-line mismatch "
-                 f"{M['boundary_cumulative_mismatch_mm']:.2f} mm, size check "
-                 f"{'pass' if M['passes_size_tolerance'] else 'fail'}"]
+        lines = [
+            f"{self.method}: max stretch {M['stretch_Linf']:.3f}, min stretch {M['stretch_min']:.3f}, "
+            f"edge error p95 {M['edge_rel_err_p95_abs_pct']:.1f} %, suture-line mismatch "
+            f"{M['boundary_cumulative_mismatch_mm']:.2f} mm, size check "
+            f"{'pass' if M['passes_size_tolerance'] else 'fail'}"
+        ]
         if self.darts:
             d = ", ".join(f"{x['kind']} {abs(x['angle_deg']):.0f} deg" for x in self.darts)
             Mc = self.darted_metrics
-            lines.append(f"darts proposed ({d}): suture-line mismatch {Mc['boundary_cumulative_mismatch_mm']:.2f} mm, "
-                         f"edge error p95 {Mc['edge_rel_err_p95_abs_pct']:.1f} % after cutting")
+            lines.append(
+                f"darts proposed ({d}): suture-line mismatch {Mc['boundary_cumulative_mismatch_mm']:.2f} mm, "
+                f"edge error p95 {Mc['edge_rel_err_p95_abs_pct']:.1f} % after cutting"
+            )
         return "\n".join(lines)
 
 
-def flatten_recommended(mesh: TriMesh, method: str = DEFAULT_METHOD, dart_threshold_mm: float = DART_THRESHOLD_MM,
-                        max_darts: int = 2, suture_exact: bool = False, **kw) -> RecommendedTemplate:
+def flatten_recommended(
+    mesh: TriMesh,
+    method: str = DEFAULT_METHOD,
+    dart_threshold_mm: float = DART_THRESHOLD_MM,
+    max_darts: int = 2,
+    suture_exact: bool = False,
+    **kw,
+) -> RecommendedTemplate:
     res = flatten(mesh, method, **kw)
     M = distortion_metrics(mesh, res.uv)
     out = RecommendedTemplate(method=method, result=res, metrics=M)

@@ -1,9 +1,17 @@
 """Distortion metrics on flattenings with known distortion."""
+
 import numpy as np
 import pytest
 
-from slicerheart_patch_flattening.metrics import distortion_metrics, per_face_stretch, per_vertex_stretch, \
-    feret_pairs, KEY_METRICS, TOL_ABS_MM, TOL_REL
+from slicerheart_patch_flattening.metrics import (
+    distortion_metrics,
+    per_face_stretch,
+    per_vertex_stretch,
+    feret_pairs,
+    KEY_METRICS,
+    TOL_ABS_MM,
+    TOL_REL,
+)
 from slicerheart_patch_flattening.geometric.common import count_flips
 from slicerheart_patch_flattening.mesh import TriMesh
 
@@ -13,14 +21,23 @@ def test_identity_is_perfect(planar_disk):
     M = distortion_metrics(planar_disk, planar_disk.V[:, :2])
     assert set(KEY_METRICS) <= set(M)
     assert M["flipped_triangles"] == 0
-    for k in ("area_total_error_pct", "edge_rel_err_max_abs_pct", "boundary_edge_rel_err_max_abs_pct",
-              "perimeter_err_mm", "boundary_cumulative_mismatch_mm", "isometric_err_max", "angle_err_deg_max",
-              "area_ratio_absdev_max", "principal_stretch_absdev_max", "shape_total_abs_K_deg"):
+    for k in (
+        "area_total_error_pct",
+        "edge_rel_err_max_abs_pct",
+        "boundary_edge_rel_err_max_abs_pct",
+        "perimeter_err_mm",
+        "boundary_cumulative_mismatch_mm",
+        "isometric_err_max",
+        "angle_err_deg_max",
+        "area_ratio_absdev_max",
+        "principal_stretch_absdev_max",
+        "shape_total_abs_K_deg",
+    ):
         assert abs(M[k]) < 1e-9, k
     assert abs(M["stretch_Linf"] - 1) < 1e-12 and abs(M["stretch_min"] - 1) < 1e-12
     assert abs(M["conformal_ratio_max"] - 1) < 1e-12
     assert M["passes_size_tolerance"]
-    assert abs(M["length_2d_mm"] - M["length_geodesic_3d_mm"]) < 1e-6      # straight line on a plane
+    assert abs(M["length_2d_mm"] - M["length_geodesic_3d_mm"]) < 1e-6  # straight line on a plane
     assert abs(M["width_2d_mm"] - M["width_geodesic_3d_mm"]) < 1e-6
     assert abs(M["shape_area_mm2"] - planar_disk.area()) < 1e-9
     assert abs(M["perimeter_3d_mm"] - planar_disk.perimeter()) < 1e-9
@@ -36,16 +53,16 @@ def test_uniform_scale(planar_disk, s):
     assert abs(M["edge_rel_err_max_abs_pct"] - abs(s - 1) * 100) < 1e-9
     assert abs(M["perimeter_err_pct"] - (s - 1) * 100) < 1e-9
     assert abs(M["length_err_pct"] - (s - 1) * 100) < 1e-6
-    assert abs(M["angle_err_deg_max"]) < 1e-9                   # a similarity keeps angles
+    assert abs(M["angle_err_deg_max"]) < 1e-9  # a similarity keeps angles
     assert abs(M["conformal_ratio_max"] - 1) < 1e-12
     assert M["flipped_triangles"] == 0
-    assert not M["passes_size_tolerance"]                       # 2 % of 20 mm is 0.4 mm > 0.1 mm
+    assert not M["passes_size_tolerance"]  # 2 % of 20 mm is 0.4 mm > 0.1 mm
 
 
 def test_size_tolerance_thresholds(planar_disk):
     """The Kizilski et al. tolerance: within 0.1 mm or 0.5 % on both length and width."""
     L = distortion_metrics(planar_disk, planar_disk.V[:, :2])["length_2d_mm"]
-    s_ok = 1 + TOL_REL * 0.9                                     # inside the relative tolerance
+    s_ok = 1 + TOL_REL * 0.9  # inside the relative tolerance
     assert distortion_metrics(planar_disk, planar_disk.V[:, :2] * s_ok)["passes_size_tolerance"]
     s_bad = 1 + 3 * max(TOL_REL, TOL_ABS_MM / L)
     assert not distortion_metrics(planar_disk, planar_disk.V[:, :2] * s_bad)["passes_size_tolerance"]
@@ -97,7 +114,7 @@ def test_feret_pairs(planar_disk):
     (i, j), (k, l) = feret_pairs(uv, loop)
     assert {i, j, k, l} <= set(loop.tolist())
     d = np.linalg.norm(uv[loop][:, None] - uv[loop][None], axis=2)
-    assert abs(np.linalg.norm(uv[i] - uv[j]) - d.max()) < 1e-12        # the longest chord
+    assert abs(np.linalg.norm(uv[i] - uv[j]) - d.max()) < 1e-12  # the longest chord
     assert np.linalg.norm(uv[k] - uv[l]) <= d.max() + 1e-12
     # width is measured perpendicular to the length axis
     axis = (uv[j] - uv[i]) / np.linalg.norm(uv[j] - uv[i])

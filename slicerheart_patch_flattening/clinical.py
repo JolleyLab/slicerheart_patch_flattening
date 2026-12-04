@@ -4,6 +4,7 @@ Expected layout (see clinical_baffles/README.md): one folder per case holding th
 thin baffle surface exported from the Baffle Planner (.vtp/.stl/.obj/.ply) and
 optional Slicer markups JSON files for the fixed points and boundary curve.
 """
+
 from __future__ import annotations
 
 import glob

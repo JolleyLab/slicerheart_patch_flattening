@@ -4,6 +4,7 @@ Meshes are open, disk-topology triangle surfaces (a surgical patch). Storage is
 plain numpy (V: (n,3) float64, F: (m,3) int64). VTK is used for I/O, thin-plate
 spline warping, normals and geodesics; everything else is numpy/scipy.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -16,8 +17,8 @@ from vtk.util import numpy_support as vnp
 
 @dataclass
 class TriMesh:
-    V: np.ndarray                      # (n, 3) or (n, 2) vertex positions
-    F: np.ndarray                      # (m, 3) triangle vertex indices
+    V: np.ndarray  # (n, 3) or (n, 2) vertex positions
+    F: np.ndarray  # (m, 3) triangle vertex indices
     name: str = "mesh"
     meta: dict = field(default_factory=dict)
 
@@ -59,9 +60,9 @@ class TriMesh:
     def edge_lengths(self) -> np.ndarray:
         """Lengths of the three edges per face, ordered opposite to vertex 0,1,2."""
         a, b, c = self.face_corners()
-        return np.stack([np.linalg.norm(c - b, axis=1),
-                         np.linalg.norm(a - c, axis=1),
-                         np.linalg.norm(b - a, axis=1)], axis=1)
+        return np.stack(
+            [np.linalg.norm(c - b, axis=1), np.linalg.norm(a - c, axis=1), np.linalg.norm(b - a, axis=1)], axis=1
+        )
 
     def face_angles(self) -> np.ndarray:
         """Interior angles per face at vertices 0,1,2 (radians)."""
@@ -94,7 +95,7 @@ class TriMesh:
         es = np.sort(e, axis=1)
         uniq, inv, counts = np.unique(es, axis=0, return_inverse=True, return_counts=True)
         bmask = counts[inv.ravel()] == 1
-        be = e[bmask]                      # directed boundary half-edges
+        be = e[bmask]  # directed boundary half-edges
         if len(be) == 0:
             raise ValueError("mesh has no boundary")
         nxt = {int(a): int(b) for a, b in be}
@@ -159,6 +160,7 @@ class TriMesh:
 
     def adjacency(self):
         import scipy.sparse as sp
+
         e = self.edges()
         n = self.n_vertices
         A = sp.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(n, n))
@@ -172,8 +174,7 @@ class TriMesh:
         cells = vtk.vtkCellArray()
         offsets = np.arange(0, 3 * self.n_faces + 1, 3, dtype=np.int64)
         conn = np.ascontiguousarray(self.F.ravel(), dtype=np.int64)
-        cells.SetData(vnp.numpy_to_vtkIdTypeArray(offsets, deep=True),
-                      vnp.numpy_to_vtkIdTypeArray(conn, deep=True))
+        cells.SetData(vnp.numpy_to_vtkIdTypeArray(offsets, deep=True), vnp.numpy_to_vtkIdTypeArray(conn, deep=True))
         pd = vtk.vtkPolyData()
         pd.SetPoints(pts)
         pd.SetPolys(cells)
@@ -226,6 +227,7 @@ class TriMesh:
             clean.Update()
             pd = clean.GetOutput()
         import os
+
         return cls.from_vtk(pd, name=os.path.splitext(os.path.basename(path))[0])
 
     # ------------------------------------------------------------- utilities
@@ -260,6 +262,7 @@ class TriMesh:
         if exact:
             try:
                 import pygeodesic.geodesic as geo
+
                 if not hasattr(self, "_geo_alg") or self._geo_alg_n != self.n_vertices:
                     self._geo_alg = geo.PyGeodesicAlgorithmExact(self.V.astype(np.float64), self.F.astype(np.int64))
                     self._geo_alg_n = self.n_vertices
@@ -286,4 +289,4 @@ class TriMesh:
         d.Update()
         ids = d.GetIdList()
         path = np.array([ids.GetId(i) for i in range(ids.GetNumberOfIds())], dtype=np.int64)
-        return path[::-1] if len(path) and path[0] == dst else path     # VTK lists the path from the end vertex
+        return path[::-1] if len(path) and path[0] == dst else path  # VTK lists the path from the end vertex

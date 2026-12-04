@@ -24,6 +24,7 @@ templates: conformal maps are defined up to scale, so `lscm` rescales to match
 surface area (exactly the Baffle Planner post-processing) or, optionally, to the
 least-squares edge-length scale.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -32,9 +33,20 @@ import scipy.sparse.linalg as spla
 from scipy.optimize import minimize
 
 from ..mesh import TriMesh
-from .common import (FlatResult, Timer, canonical_pose, count_flips, default_pins, jacobians,
-                     laplacian, local_frames, pin_coordinates, rescale, rest_edge_matrices,
-                     solve_with_constraints)
+from .common import (
+    FlatResult,
+    Timer,
+    canonical_pose,
+    count_flips,
+    default_pins,
+    jacobians,
+    laplacian,
+    local_frames,
+    pin_coordinates,
+    rescale,
+    rest_edge_matrices,
+    solve_with_constraints,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -53,8 +65,7 @@ def pca_projection(mesh: TriMesh, **kw) -> FlatResult:
         _, _, Vt = np.linalg.svd(mesh.V - c, full_matrices=False)
         uv = (mesh.V - c) @ Vt[:2].T
         uv = canonical_pose(uv)
-    return FlatResult(uv, "pca_projection", {}, t.elapsed, 0, True,
-                      {"flips": count_flips(mesh, uv)})
+    return FlatResult(uv, "pca_projection", {}, t.elapsed, 0, True, {"flips": count_flips(mesh, uv)})
 
 
 # ---------------------------------------------------------------------------
@@ -79,8 +90,9 @@ def _circle_boundary(mesh: TriMesh, match: str = "perimeter"):
     return loop, np.c_[R * np.cos(ang), R * np.sin(ang)]
 
 
-def fixed_boundary(mesh: TriMesh, weights: str = "cotangent", boundary: str = "circle",
-                   match: str = "perimeter", **kw) -> FlatResult:
+def fixed_boundary(
+    mesh: TriMesh, weights: str = "cotangent", boundary: str = "circle", match: str = "perimeter", **kw
+) -> FlatResult:
     """Convex-combination / harmonic parameterisation with a prescribed boundary.
 
     The boundary is pinned to a circle and interior vertices satisfy L u = 0.
@@ -100,13 +112,21 @@ def fixed_boundary(mesh: TriMesh, weights: str = "cotangent", boundary: str = "c
         uv = solve_with_constraints(L, np.zeros((mesh.n_vertices, 2)), loop, buv)
         uv = canonical_pose(uv)
     name = {"uniform": "tutte", "cotangent": "harmonic", "mean_value": "mean_value"}[weights]
-    return FlatResult(uv, name, dict(boundary=boundary, match=match), t.elapsed, 1, True,
-                      {"flips": count_flips(mesh, uv)})
+    return FlatResult(
+        uv, name, dict(boundary=boundary, match=match), t.elapsed, 1, True, {"flips": count_flips(mesh, uv)}
+    )
 
 
-def tutte(mesh, **kw):      return fixed_boundary(mesh, "uniform", **kw)
-def harmonic(mesh, **kw):   return fixed_boundary(mesh, "cotangent", **kw)
-def mean_value(mesh, **kw): return fixed_boundary(mesh, "mean_value", **kw)
+def tutte(mesh, **kw):
+    return fixed_boundary(mesh, "uniform", **kw)
+
+
+def harmonic(mesh, **kw):
+    return fixed_boundary(mesh, "cotangent", **kw)
+
+
+def mean_value(mesh, **kw):
+    return fixed_boundary(mesh, "mean_value", **kw)
 
 
 # ---------------------------------------------------------------------------
@@ -123,9 +143,10 @@ def _lscm_matrix(mesh: TriMesh) -> sp.csr_matrix:
     P = local_frames(mesh)
     m, n = mesh.n_faces, mesh.n_vertices
     x, y = P[..., 0], P[..., 1]
-    k1 = np.array([1, 2, 0]); k2 = np.array([2, 0, 1])
-    a = y[:, k1] - y[:, k2]            # Re W_k
-    b = x[:, k2] - x[:, k1]            # Im W_k
+    k1 = np.array([1, 2, 0])
+    k2 = np.array([2, 0, 1])
+    a = y[:, k1] - y[:, k2]  # Re W_k
+    b = x[:, k2] - x[:, k1]  # Im W_k
     A = 0.5 * np.abs(x[:, 1] * y[:, 2] - x[:, 2] * y[:, 1])
     s = 1.0 / np.sqrt(4 * A)
     rows_re = np.repeat(2 * np.arange(m), 3)
@@ -133,15 +154,17 @@ def _lscm_matrix(mesh: TriMesh) -> sp.csr_matrix:
     cols_u = mesh.F.ravel()
     cols_v = cols_u + n
     # Re r = sum a_k u_k - b_k v_k ; Im r = sum b_k u_k + a_k v_k
-    data = np.concatenate([(a * s[:, None]).ravel(), (-b * s[:, None]).ravel(),
-                           (b * s[:, None]).ravel(), (a * s[:, None]).ravel()])
+    data = np.concatenate(
+        [(a * s[:, None]).ravel(), (-b * s[:, None]).ravel(), (b * s[:, None]).ravel(), (a * s[:, None]).ravel()]
+    )
     rows = np.concatenate([rows_re, rows_re, rows_im, rows_im])
     cols = np.concatenate([cols_u, cols_v, cols_u, cols_v])
     return sp.coo_matrix((data, (rows, cols)), shape=(2 * m, 2 * n)).tocsr()
 
 
-def lscm(mesh: TriMesh, pins: np.ndarray | None = None, pin_uv: np.ndarray | None = None,
-         scale: str = "area", **kw) -> FlatResult:
+def lscm(
+    mesh: TriMesh, pins: np.ndarray | None = None, pin_uv: np.ndarray | None = None, scale: str = "area", **kw
+) -> FlatResult:
     """Least Squares Conformal Map (Levy, Petitjean, Ray & Maillot 2002).
 
     Minimises the discrete conformal (Cauchy-Riemann) energy with a free
@@ -179,8 +202,15 @@ def lscm(mesh: TriMesh, pins: np.ndarray | None = None, pin_uv: np.ndarray | Non
         uv = np.c_[x[:n], x[n:]]
         uv, s = rescale(mesh, uv, scale)
         uv = canonical_pose(uv)
-    return FlatResult(uv, "lscm", dict(scale=scale, pins=pins.tolist()), t.elapsed, 1, True,
-                      {"flips": count_flips(mesh, uv), "post_scale": s})
+    return FlatResult(
+        uv,
+        "lscm",
+        dict(scale=scale, pins=pins.tolist()),
+        t.elapsed,
+        1,
+        True,
+        {"flips": count_flips(mesh, uv), "post_scale": s},
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -192,10 +222,12 @@ def _closest_rotation_2x2(J: np.ndarray) -> np.ndarray:
     b = J[:, 0, 1] - J[:, 1, 0]
     r = np.hypot(a, b)
     r = np.where(r < 1e-14, 1.0, r)
-    c, s = a / r, -b / r      # rotation [[c, -s],[s, c]] closest to J (det > 0)
+    c, s = a / r, -b / r  # rotation [[c, -s],[s, c]] closest to J (det > 0)
     R = np.empty_like(J)
-    R[:, 0, 0] = c; R[:, 0, 1] = -s
-    R[:, 1, 0] = s; R[:, 1, 1] = c
+    R[:, 0, 0] = c
+    R[:, 0, 1] = -s
+    R[:, 1, 0] = s
+    R[:, 1, 1] = c
     # if J is reflected (det<0) the closest rotation still has det>0; fine for our use
     return R
 
@@ -226,13 +258,22 @@ def _closest_similarity_2x2(J: np.ndarray, lam: float = 0.0) -> np.ndarray:
     a = a0 * rho / rho0
     b = b0 * rho / rho0
     L = np.empty_like(J)
-    L[:, 0, 0] = a; L[:, 0, 1] = b
-    L[:, 1, 0] = -b; L[:, 1, 1] = a
+    L[:, 0, 0] = a
+    L[:, 0, 1] = b
+    L[:, 1, 0] = -b
+    L[:, 1, 1] = a
     return L
 
 
-def local_global(mesh: TriMesh, lam: float = np.inf, init: np.ndarray | None = None,
-                 max_iter: int = 300, tol: float = 1e-7, name: str | None = None, **kw) -> FlatResult:
+def local_global(
+    mesh: TriMesh,
+    lam: float = np.inf,
+    init: np.ndarray | None = None,
+    max_iter: int = 300,
+    tol: float = 1e-7,
+    name: str | None = None,
+    **kw,
+) -> FlatResult:
     """Local/global parameterisation (Liu et al. 2008).
 
     Alternates (local) fitting a rotation (ARAP, lam=inf) or similarity (ASAP,
@@ -255,24 +296,32 @@ def local_global(mesh: TriMesh, lam: float = np.inf, init: np.ndarray | None = N
         # cot weights per half-edge (k, k+1) within each face = 0.5 cot(angle at k+2)
         ang = mesh.face_angles()
         cot = 0.5 / np.tan(np.clip(ang, 1e-6, np.pi - 1e-6))
-        k = np.array([0, 1, 2]); kn = np.array([1, 2, 0]); ko = np.array([2, 0, 1])
-        I = F[:, k].ravel(); Jn = F[:, kn].ravel(); W = cot[:, ko].ravel()
+        k = np.array([0, 1, 2])
+        kn = np.array([1, 2, 0])
+        ko = np.array([2, 0, 1])
+        I = F[:, k].ravel()
+        Jn = F[:, kn].ravel()
+        W = cot[:, ko].ravel()
         Lap = laplacian(mesh, "cotangent").tolil()
         # pin one vertex to kill the translation null space
         pin = int(mesh.boundary_loop()[0])
-        Lap[pin, :] = 0; Lap[pin, pin] = 1.0
+        Lap[pin, :] = 0
+        Lap[pin, pin] = 1.0
         lu = spla.splu(Lap.tocsc())
         # rest-frame edge vectors (k -> k+1) in local 2D coordinates
         P = local_frames(mesh)
-        E = P[:, kn] - P[:, k]                                       # (m,3,2)
-        it = 0; converged = False; energy_prev = np.inf; energy = np.inf
+        E = P[:, kn] - P[:, k]  # (m,3,2)
+        it = 0
+        converged = False
+        energy_prev = np.inf
+        energy = np.inf
         for it in range(1, max_iter + 1):
             J = jacobians(mesh, uv, Xinv)
             Lt = _closest_similarity_2x2(J, lam)
             # local-global energy sum_T A_T |J_T - L_T|_F^2 (Liu et al. 2008, eq. 1/4)
             energy = float(np.sum(area * np.sum((J - Lt) ** 2, axis=(1, 2))))
             # target edge vectors L_T e
-            tgt = np.einsum("fij,fkj->fki", Lt, E).reshape(-1, 2)       # (3m,2)
+            tgt = np.einsum("fij,fkj->fki", Lt, E).reshape(-1, 2)  # (3m,2)
             rhs = np.zeros((n, 2))
             np.add.at(rhs, I, W[:, None] * tgt)
             np.add.at(rhs, Jn, -W[:, None] * tgt)
@@ -287,20 +336,33 @@ def local_global(mesh: TriMesh, lam: float = np.inf, init: np.ndarray | None = N
         uv = canonical_pose(uv)
     if name is None:
         name = "arap" if np.isinf(lam) else ("asap" if lam == 0 else f"hybrid_lam{lam:g}")
-    return FlatResult(uv, name, dict(lam=float(lam), tol=tol), t.elapsed, it, converged,
-                      {"flips": count_flips(mesh, uv), "energy": energy})
+    return FlatResult(
+        uv,
+        name,
+        dict(lam=float(lam), tol=tol),
+        t.elapsed,
+        it,
+        converged,
+        {"flips": count_flips(mesh, uv), "energy": energy},
+    )
 
 
-def arap(mesh, **kw):          return local_global(mesh, lam=np.inf, name="arap", **kw)
-def asap(mesh, **kw):          return local_global(mesh, lam=0.0, name="asap", **kw)
-def arap_hybrid(mesh, lam=1.0, **kw): return local_global(mesh, lam=lam, name="arap_hybrid", **kw)
+def arap(mesh, **kw):
+    return local_global(mesh, lam=np.inf, name="arap", **kw)
+
+
+def asap(mesh, **kw):
+    return local_global(mesh, lam=0.0, name="asap", **kw)
+
+
+def arap_hybrid(mesh, lam=1.0, **kw):
+    return local_global(mesh, lam=lam, name="arap_hybrid", **kw)
 
 
 # ---------------------------------------------------------------------------
 # 4. Mass-spring relaxation (edge lengths only)
 # ---------------------------------------------------------------------------
-def spring(mesh: TriMesh, init: np.ndarray | None = None, max_iter: int = 500, tol: float = 1e-8,
-           **kw) -> FlatResult:
+def spring(mesh: TriMesh, init: np.ndarray | None = None, max_iter: int = 500, tol: float = 1e-8, **kw) -> FlatResult:
     """Quasi-static mass-spring flattening: minimise sum_e (|u_i - u_j| - l_e)^2 / l_e.
 
     The classic "stretchable rubber sheet" picture: every mesh edge is a linear
@@ -330,18 +392,27 @@ def spring(mesh: TriMesh, init: np.ndarray | None = None, max_iter: int = 500, t
             np.add.at(g, e[:, 1], -g_e)
             return E, g.ravel()
 
-        res = minimize(fg, init.ravel(), jac=True, method="L-BFGS-B",
-                       options=dict(maxiter=max_iter, ftol=tol, gtol=1e-8))
+        res = minimize(
+            fg, init.ravel(), jac=True, method="L-BFGS-B", options=dict(maxiter=max_iter, ftol=tol, gtol=1e-8)
+        )
         uv = canonical_pose(res.x.reshape(n, 2))
-    return FlatResult(uv, "spring", dict(max_iter=max_iter), t.elapsed, int(res.nit), bool(res.success),
-                      {"flips": count_flips(mesh, uv), "energy": float(res.fun)})
+    return FlatResult(
+        uv,
+        "spring",
+        dict(max_iter=max_iter),
+        t.elapsed,
+        int(res.nit),
+        bool(res.success),
+        {"flips": count_flips(mesh, uv), "energy": float(res.fun)},
+    )
 
 
 # ---------------------------------------------------------------------------
 # 5. St. Venant-Kirchhoff membrane (CPU reference for the Warp FEM stage)
 # ---------------------------------------------------------------------------
-def membrane_stvk(mesh: TriMesh, nu: float = 0.3, init: np.ndarray | None = None,
-                  max_iter: int = 500, tol: float = 1e-10, **kw) -> FlatResult:
+def membrane_stvk(
+    mesh: TriMesh, nu: float = 0.3, init: np.ndarray | None = None, max_iter: int = 500, tol: float = 1e-10, **kw
+) -> FlatResult:
     """Quasi-static linear-membrane (St. Venant-Kirchhoff) flattening.
 
     Each triangle is a constant-strain membrane element whose rest shape is the
@@ -382,19 +453,28 @@ def membrane_stvk(mesh: TriMesh, nu: float = 0.3, init: np.ndarray | None = None
             Etot = np.sum(area * W)
             S = 2 * mu * Eg + lam * trE[:, None, None] * np.eye(2)
             Pk = Fd @ S
-            G = area[:, None, None] * (Pk @ XinvT)          # dW/dU, columns = edge gradients
+            G = area[:, None, None] * (Pk @ XinvT)  # dW/dU, columns = edge gradients
             g = np.zeros((n, 2))
-            g1 = G[:, :, 0]; g2 = G[:, :, 1]
+            g1 = G[:, :, 0]
+            g2 = G[:, :, 1]
             np.add.at(g, F[:, 1], g1)
             np.add.at(g, F[:, 2], g2)
             np.add.at(g, F[:, 0], -(g1 + g2))
             return Etot, g.ravel()
 
-        res = minimize(fg, init.ravel(), jac=True, method="L-BFGS-B",
-                       options=dict(maxiter=max_iter, ftol=tol, gtol=1e-9))
+        res = minimize(
+            fg, init.ravel(), jac=True, method="L-BFGS-B", options=dict(maxiter=max_iter, ftol=tol, gtol=1e-9)
+        )
         uv = canonical_pose(res.x.reshape(n, 2))
-    return FlatResult(uv, "membrane_stvk", dict(nu=nu), t.elapsed, int(res.nit), bool(res.success),
-                      {"flips": count_flips(mesh, uv), "energy": float(res.fun)})
+    return FlatResult(
+        uv,
+        "membrane_stvk",
+        dict(nu=nu),
+        t.elapsed,
+        int(res.nit),
+        bool(res.success),
+        {"flips": count_flips(mesh, uv), "energy": float(res.fun)},
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -405,7 +485,7 @@ METHODS = {
     "tutte": tutte,
     "harmonic": harmonic,
     "mean_value": mean_value,
-    "lscm": lscm,                       # Baffle Planner equivalent (area-scaled)
+    "lscm": lscm,  # Baffle Planner equivalent (area-scaled)
     "lscm_edge": lambda m, **kw: lscm(m, scale="edge", **kw),
     "asap": asap,
     "arap": arap,

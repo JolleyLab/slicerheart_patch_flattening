@@ -19,6 +19,7 @@ This module
 
 The cut path is also what gets drawn on the template for the surgeon.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -49,8 +50,9 @@ def smoothed_curvature(mesh: TriMesh, radius_mm: float = 4.0) -> np.ndarray:
     return inside @ defects
 
 
-def recommend_darts(mesh: TriMesh, max_darts: int = 2, radius_mm: float = 4.0,
-                    min_angle_deg: float = 8.0) -> list[dict]:
+def recommend_darts(
+    mesh: TriMesh, max_darts: int = 2, radius_mm: float = 4.0, min_angle_deg: float = 8.0
+) -> list[dict]:
     """Propose up to `max_darts` darts/gussets.
 
     Returns dicts with apex (vertex id), entry (boundary vertex id), path (vertex ids
@@ -64,7 +66,8 @@ def recommend_darts(mesh: TriMesh, max_darts: int = 2, radius_mm: float = 4.0,
     n = mesh.n_vertices
     e = mesh.edges()
     w = np.linalg.norm(mesh.V[e[:, 0]] - mesh.V[e[:, 1]], axis=1)
-    G = sp.coo_matrix((w, (e[:, 0], e[:, 1])), shape=(n, n)).tocsr(); G = G + G.T
+    G = sp.coo_matrix((w, (e[:, 0], e[:, 1])), shape=(n, n)).tocsr()
+    G = G + G.T
     darts = []
     taken = np.zeros(n, dtype=bool)
     for _ in range(max_darts):
@@ -79,9 +82,16 @@ def recommend_darts(mesh: TriMesh, max_darts: int = 2, radius_mm: float = 4.0,
         path = [entry]
         while path[-1] != apex:
             path.append(int(pred[path[-1]]))
-        darts.append(dict(apex=apex, entry=entry, path=np.array(path, dtype=np.int64),
-                          angle_deg=ang, kind="dart" if ang > 0 else "gusset",
-                          length_mm=float(dist[entry])))
+        darts.append(
+            dict(
+                apex=apex,
+                entry=entry,
+                path=np.array(path, dtype=np.int64),
+                angle_deg=ang,
+                kind="dart" if ang > 0 else "gusset",
+                length_mm=float(dist[entry]),
+            )
+        )
         # suppress the neighbourhood of this apex for the next pick
         taken |= np.isfinite(dijkstra(G, directed=False, indices=apex, limit=2.5 * radius_mm))
     return darts
@@ -131,7 +141,7 @@ def cut_mesh_along_path(mesh: TriMesh, path: np.ndarray) -> tuple[TriMesh, np.nd
                 a, b = other_two(F[f], p)
                 for q in (a, b):
                     if (p, q) in path_edges:
-                        continue                              # do not cross the cut
+                        continue  # do not cross the cut
                     # neighbour face across edge (p, q)
                     for g in faces:
                         if g != f and g not in comp and q in F[g]:
@@ -160,12 +170,13 @@ def cut_mesh_along_path(mesh: TriMesh, path: np.ndarray) -> tuple[TriMesh, np.nd
         vf[p] = [f for f, cid in comp.items() if cid == left_cid]
     m = TriMesh(V, F, name=mesh.name + "_cut")
     m.meta = dict(mesh.meta)
-    m.boundary_loop()      # sanity: still a single loop
+    m.boundary_loop()  # sanity: still a single loop
     return m, np.asarray(orig, dtype=np.int64)
 
 
-def flatten_with_darts(mesh: TriMesh, method: str = "arap", darts: list[dict] | None = None,
-                       **kw) -> tuple[FlatResult, TriMesh, list[dict]]:
+def flatten_with_darts(
+    mesh: TriMesh, method: str = "arap", darts: list[dict] | None = None, **kw
+) -> tuple[FlatResult, TriMesh, list[dict]]:
     """Apply the recommended darts (or the given list), re-flatten, return
     (result on the cut mesh, cut mesh, darts). Each dart dict gains 'uv_path'
     with the two 2D sides of the slit for drawing."""
@@ -185,5 +196,5 @@ def flatten_with_darts(mesh: TriMesh, method: str = "arap", darts: list[dict] | 
     res = flatten(cut, method, **kw)
     for d in applied:
         ids = [np.where(orig == v)[0] for v in d["path"]]
-        d["uv_path"] = [res.uv[i] for i in ids]      # one or two 2D points per path vertex
+        d["uv_path"] = [res.uv[i] for i in ids]  # one or two 2D points per path vertex
     return res, cut, applied

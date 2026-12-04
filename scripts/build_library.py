@@ -1,4 +1,5 @@
 """Build and write the synthetic patch library.  python scripts/build_library.py [out_dir]"""
+
 import sys
 from slicerheart_patch_flattening.library import build_library, write_library
 
